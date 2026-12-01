@@ -35,11 +35,11 @@ What we need is cryptographic proof of a device’s identity.
 
 And for that, we need a **secure element**. A secure element is a crypto processor chip or firmware—TPM 2.0 or Secure Enclave are examples. It contains permanent device identifiers that can be cryptographically proven (”attested”) to a third party by the manufacturer. This is the foundation for **high-assurance device identity**.
 
-A high-assurance device identity requires:
-* Proof of the device's identity (using a platform certificate issued by the device's manufacturer, eg. Lenovo, Dell)
-* Proof of the secure element's identity (using an Endorsement Key certificate issued by the TPM manufacturer, eg. Infineon, STMicro)
-* Cryptographic binding between the trusted platform and the trusted secure element (provided by the platform)
+A high-assurance device identity rests on two proofs:
+* Proof that the device is one your inventory has on record, using an identifier its secure element attests to. For a TPM, this is the Endorsement Key (EK). The TPM proves that it holds the EK your inventory lists for that device.
 * Proof that a private key associated with the device is **hardware-bound** on its secure element. Hardware-bound keys can be used by the device, but there’s no way to extract them without an exploit or destructive disassembly in a semiconductor forensics lab.
+
+Many TPMs also carry an EK certificate from their manufacturer, such as Infineon or STMicro. When a TPM has one, Smallstep checks it against known TPM manufacturers. A TPM without an EK certificate can still attest, because trust comes from the EK in your inventory.
 
 Once this identity is established and a device certificate is issued, a third party (aka “relying party”) can trust not only the identity of the device, but also verify the residency of keys generated in its secure element. 
 
@@ -50,7 +50,7 @@ Now we have a great foundation for device identity. And, we've unlocked another 
 Smallstep uses the following attestable device identifiers to build a high-assurance inventory:
 
 - On Apple platforms, the device’s serial number or hardware UDID.
-- On Windows, Linux, and ChromeOS devices with TPMs, there is a TPM Endorsement Key and a Platform Certificate.
+- On Windows, Linux, and ChromeOS devices with TPMs, the TPM Endorsement Key.
 
 With Smallstep, you can build a device inventory by syncing devices from your MDM, via our API, or by having users self-register (with optional SSO).
 
