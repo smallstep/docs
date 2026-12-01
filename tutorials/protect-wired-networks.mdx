@@ -1,5 +1,5 @@
 ---
-updated_at: November 18, 2026
+updated_at: December 1, 2026
 title: Protect Wired Networks with 802.1X EAP-TLS
 html_title: Protect Wired Networks with 802.1X EAP-TLS Certificates and Smallstep
 description: Set up certificate-based Ethernet access. Issue client certificates via the Smallstep API, configure RADIUS and your switches, and deploy to clients.
@@ -188,19 +188,24 @@ The new resource appears in the dashboard under [Protect → Ethernet](https://s
 
 ## Agent-managed clients
 
-If your devices run the [Smallstep Agent](../platform/smallstep-agent.mdx), you're done.
-
+On Linux, if your devices run the [Smallstep Agent](../platform/smallstep-agent.mdx), you're done.
 On its next sync, the agent on every device matching the credential's policy will
 request a hardware-bound client certificate,
 install the RADIUS server CA as trusted,
-and configure the wired 802.1X network profile—on macOS, Windows, and Linux.
+and create the wired 802.1X connection in NetworkManager.
+
+On Windows and macOS, the agent issues and renews the client certificate,
+but it does not configure the wired network profile.
+Deploy the wired profile with your MDM instead.
+For Windows, see [Windows with Intune](#windows-with-intune-agent-credential--oma-uri-profile)
+or [Windows with Workspace ONE UEM](#windows-with-workspace-one-uem) below.
 
 ## MDM-managed clients
 
-You can also deliver the wired network profile with your MDM.
-This is useful when you need a custom 802.1X configuration,
-or when you prefer to consolidate network settings in your MDM
+Deliver the wired network profile with your MDM
 while the Smallstep Agent manages the credential itself.
+On Windows and macOS, this is how the wired profile reaches the device.
+On Linux, it's optional, and useful when you need a custom 802.1X configuration.
 
 ### Windows with Intune (agent credential + OMA-URI profile)
 
