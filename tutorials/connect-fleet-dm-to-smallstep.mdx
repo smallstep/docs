@@ -200,7 +200,7 @@ On the device itself:
 
 # Linux
 
-Linux does not support MDM configuration profiles, so the SCEP flow used for Apple devices does not apply. Instead, the Smallstep agent on Linux registers directly with your Smallstep team using TPM attestation. There is no certificate authority to configure in Fleet — you only need to deploy and configure the agent.
+Linux does not support MDM configuration profiles, so there is no profile to deploy. Instead, the Smallstep agent on Linux registers directly with your Smallstep team using ACME Device Attestation with the system's TPM. There is no certificate authority to configure in Fleet — you only need to deploy and configure the agent.
 
 ## Step 1. Deploy the Smallstep agent
 
@@ -296,30 +296,9 @@ Now you'll add your Fleet API credentials to Smallstep.
 
 Within a few minutes, you will see your Fleet devices in the [Devices](https://smallstep.com/app/?next=/devices/all) tab, and their TPM information will begin syncing to Smallstep. Your (full) Smallstep device inventory syncs from Fleet approximately every eight hours.
 
-## Step 5. Linux agent configuration
+## Step 5. Approve the device
 
-Linux does not support MDM configuration profiles, so the SCEP enrollment flow used for macOS and Windows does not apply. Instead, the Smallstep agent on Linux uses ACME Device Attestation with the system's TPM.
-
-After installing the agent package and the osquery extension, you must configure the agent with your Smallstep team slug and CA fingerprint.
-
-When adding a Linux agent package in Fleet, add the following **post-install script** to configure and start the agent:
-
-```bash
-#!/bin/bash
-
-# Configure the Smallstep agent
-mkdir -p /etc/step-agent
-cat > /etc/step-agent/agent.yaml << EOF
-team: "<your-team-slug>"
-fingerprint: "<your-agents-ca-fingerprint>"
-EOF
-
-# Enable and start the agent service
-systemctl daemon-reload
-systemctl enable --now step-agent
-```
-
-When the agent starts, it attests with the endpoint's TPM. Smallstep matches the attestation to the inventory data you just synced. By default, devices synced from Fleet need admin approval: if the host shows as `pending` in the [Smallstep console](https://smallstep.com/app/?next=/devices), approve it there.
+The agent you deployed in Step 1 attests with the endpoint's TPM. Smallstep matches the attestation to the TPM information synced from Fleet. By default, devices synced from Fleet need admin approval: if the host shows as `pending` in the [Smallstep console](https://smallstep.com/app/?next=/devices), approve it there.
 
 To approve Fleet-synced devices automatically, add `Fleet` to `autoApproveSources` in your team's device enrollment policy. This setting isn't exposed in the Smallstep console. Use the [Device Enrollment Policy API](https://gateway.smallstep.com/v2026-05-01/operations/PutDeviceEnrollmentPolicy) with an [API token](https://smallstep.com/app/?next=/settings/api/tokens/add) that has the `get-device-enrollment-policy` and `put-device-enrollment-policy` scopes. The `PUT` replaces the whole policy, so fetch the current policy first and resubmit it with `Fleet` added to `autoApproveSources`:
 
