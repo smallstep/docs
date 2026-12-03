@@ -35,7 +35,7 @@ Supported platforms:
 
 - macOS — Smallstep agent and osquery extension for full device identity sync, with configuration provided through a `.mobileconfig` profile
 - Linux (via agent software deployment)
-- Windows Pro or Enterprise — Fleet does not yet support its native Smallstep CA type on Windows, so Windows enrollment goes through Smallstep's NDES-compatible endpoints, configured in Fleet as a Dynamic SCEP CA.
+- Windows Pro or Enterprise — Smallstep agent and osquery extension, with the agent configured through a PowerShell script that writes registry values
 
 # macOS
 
@@ -506,25 +506,25 @@ curl -sH @api_headers --request PUT \
 
 On a Fleet-enrolled Windows test host:
 
-1. Trigger a sync: either reboot, or run `gpupdate /force` then wait for the MDM scheduler, or use the **Sync** button on the device under **Settings → Accounts → Access work or school**
-2. Open **certlm.msc** (local machine, since this profile uses Device scope)
-3. Under **Personal → Certificates**, confirm a certificate issued by your Smallstep Agents Intermediate CA with `CN=<tpm-ek-uri>`
-4. Under **Trusted Root Certification Authorities → Certificates**, confirm the Smallstep Agents Root CA is present
-5. Confirm the registry values were written:
+1. Confirm the registry values were written:
 
    ```powershell
    Get-ItemProperty -Path HKLM:\Software\Policies\Smallstep
    ```
 
-6. Confirm the agent service is running:
+2. Confirm the agent service is running:
 
    ```powershell
    sc query "Smallstep Agent"
    ```
 
+3. Open **certlm.msc** (the local machine certificate store)
+4. Under **Personal → Certificates**, confirm a certificate issued by your Smallstep Agents Intermediate CA with `CN=<tpm-ek-uri>`
+5. Under **Trusted Root Certification Authorities → Certificates**, confirm the Smallstep Agents Root CA is present
+6. In the Smallstep console, check [**Devices**](https://smallstep.com/app/?next=/devices/all) for the host. Approve it if approval is required.
 7. In the Smallstep console, check **Certificate Manager → Inventory** for a freshly issued certificate matching the device, and confirm the device appears in [**Devices**](https://smallstep.com/app/?next=/devices/all) with an **Enrolled At** timestamp.
 
-If enrollment fails, check Fleet's host detail page for profile errors and `Event Viewer → Applications and Services Logs → Microsoft → Windows → DeviceManagement-Enterprise-Diagnostics-Provider → Admin` on the host for the underlying CSP error.
+If enrollment fails, check the Fleet host detail page to confirm the agent MSI installed and the PowerShell script ran successfully, then see the [Smallstep Agent troubleshooting guide](../platform/troubleshooting-agent.mdx).
 
 # GitOps with `fleetctl`
 
