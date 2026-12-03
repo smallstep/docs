@@ -532,33 +532,9 @@ fleet-gitops/
     └── smallstep-agent-setup.sh
 ```
 
-- `default.yml` — Organization-wide settings, including certificate authorities
+- `default.yml` — Organization-wide settings
 - `teams/team.yml` — Per-team configuration for profiles, software, and queries
 - `lib/` — Configuration profile files and Linux agent setup script
-
-## Add the certificate authorities
-
-In `default.yml`, declare the Smallstep CA (Apple) under `org_settings`:
-
-```yaml
-org_settings:
-  certificate_authorities:
-    smallstep:
-      - name: SMALLSTEP_AGENT
-        url: <SCEP URL from Smallstep Fleet connector>
-        challenge_url: <SCEP Challenge URL from Smallstep Fleet connector>
-        username: $SMALLSTEP_CHALLENGE_USERNAME
-        password: $SMALLSTEP_CHALLENGE_PASSWORD
-```
-
-Omit the block you don't need if you're only targeting one OS family.
-
-Set the credential environment variables before running `fleetctl gitops`:
-
-```bash
-export SMALLSTEP_CHALLENGE_USERNAME='your-challenge-username'
-export SMALLSTEP_CHALLENGE_PASSWORD='your-challenge-password'
-```
 
 ## Add configuration profiles
 
@@ -616,6 +592,22 @@ If your Linux fleet includes multiple architectures, add entries for each varian
 Adapt the label names to match your Fleet label configuration. Fleet includes built-in labels for common Linux distributions. For architecture-specific targeting, you can create [custom labels](https://fleetdm.com/guides/managing-labels-in-fleet) using osquery queries (for example, `SELECT 1 FROM system_info WHERE cpu_type = 'x86_64'`).
 
 The PowerShell registry script above is run from the Fleet UI rather than GitOps. If you want it under version control, manage it through Fleet's [scripts API](https://fleetdm.com/docs/rest-api/rest-api#scripts).
+
+## Add the osquery extension
+
+In the same `software.packages` list, add the Smallstep osquery extension packages. Download links for each platform and architecture are on [Smallstep's releases](https://releases.smallstep.com) page:
+
+```yaml
+    - url: <step-agent-osquery .deb URL from releases.smallstep.com>
+      labels_include_any:
+        - Ubuntu Linux
+    - url: <step-agent-osquery .rpm URL from releases.smallstep.com>
+      labels_include_any:
+        - RedHat Linux
+    - url: <step-agent-osquery .msi URL from releases.smallstep.com>
+```
+
+Add an entry for each operating system and architecture you deploy the extension to, and use `labels_include_any` to target each package to the right hosts, as with the agent packages above.
 
 ## Add the enrollment query
 
