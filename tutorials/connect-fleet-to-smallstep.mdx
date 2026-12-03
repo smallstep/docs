@@ -405,7 +405,22 @@ Once the extension is active on your Windows devices, create a Fleet report to c
 8. Note the numeric ID of the Smallstep enrollment report that was just created
 
 
-## Step 3. Configure the Smallstep agent via a PowerShell script
+## Step 3. Connect Fleet to Smallstep
+
+1. In the Smallstep console, go to [**Settings → Device Management**](https://smallstep.com/app/?next=/settings/devices)
+2. Under Available Providers, find **Fleet** and click **Connect**
+3. Fill in the fields:
+   - **API Base URL**: Your Fleet server URL (for example, `https://fleet.example.com`)
+   - **API Token**: Paste the [Fleet API token](#get-a-fleet-api-token) you created earlier
+   - **Name/Alias**: An optional identifier for this connection (for example, `Production Fleet`)
+   - **Enrollment Query ID**: The numeric ID of the Fleet enrollment report from the previous step.
+4. Click **Connect MDM**
+5. After connecting, temporarily save the following values:
+   - Under **Authority Certificates**, copy the SHA256 fingerprint of the Agents Root CA certificate.
+
+Within a few minutes, you will see your Fleet devices in the [Devices](https://smallstep.com/app/?next=/devices/all) tab. Your (full) Smallstep device inventory syncs from Fleet approximately every eight hours.
+
+## Step 4. Configure the Smallstep agent via a PowerShell script
 
 The Windows Smallstep agent reads its configuration from `HKLM:\Software\Policies\Smallstep`. Fleet does not have native registry-management, so we set those values with a PowerShell script run by Fleet's [Scripts](https://fleetdm.com/guides/scripts) feature.
 
@@ -434,21 +449,6 @@ Upload the script to Fleet and run it against your Windows hosts:
 3. Scope or target the script to your Windows hosts and run it
 
 For self-healing enforcement, you can pair this with a [policy automation](https://fleetdm.com/guides/policy-automation-run-script) that checks whether the registry values exist and re-runs the script if they're missing — Fleet documents this pattern in [Prevent tampering of Fleet Orbit](https://fleetdm.com/guides/prevent-tampering-of-fleet-agent).
-
-## Step 4. Connect Fleet to Smallstep
-
-1. In the Smallstep console, go to [**Settings → Device Management**](https://smallstep.com/app/?next=/settings/devices)
-2. Under Available Providers, find **Fleet** and click **Connect**
-3. Fill in the fields:
-   - **API Base URL**: Your Fleet server URL (for example, `https://fleet.example.com`)
-   - **API Token**: Paste the [Fleet API token](#get-a-fleet-api-token) you created earlier
-   - **Name/Alias**: An optional identifier for this connection (for example, `Production Fleet`)
-   - **Enrollment Query ID**: The numeric ID of the Fleet enrollment report created in step 2.
-4. Click **Connect MDM**
-5. After connecting, temporarily save the following values:
-   - Under **Authority Certificates**, copy the SHA256 fingerprint of the Agents Root CA certificate.
-
-Within a few minutes, you will see your Fleet devices in the [Devices](https://smallstep.com/app/?next=/devices/all) tab. Your (full) Smallstep device inventory syncs from Fleet approximately every eight hours.
 
 ## Step 5. Deploy the Smallstep agent
 
