@@ -1,5 +1,5 @@
 ---
-updated_at: September 8, 2026
+updated_at: December 3, 2026
 title: Connect Fleet to Smallstep
 html_title: Integrate Fleet with Smallstep Tutorial
 description: Connect Fleet with Smallstep for device security. Complete guide for deploying certificates and syncing device inventory using Fleet's device management platform.
@@ -132,10 +132,8 @@ Now you'll add your Fleet API credentials to Smallstep.
    - **API Token**: Paste the [Fleet API token](#get-a-fleet-api-token) you created earlier
    - **Enrollment Query ID**: The numeric ID of the Fleet enrollment report from the previous step.
 4. Click **Connect MDM**
-5. After connecting, temporarily save the following values:
-   - Under **Authority Certificates**, download the Root CA certificate.
 
-Within a few minutes, you will see your Fleet devices in the [Devices](https://smallstep.com/app/?next=/devices/all) tab. Your Smallstep device inventory syncs from Fleet approximately every eight hours.
+Within a few minutes, you will see your Fleet devices in the [Devices](https://smallstep.com/app/?next=/devices/all) tab. Your (full) Smallstep device inventory syncs from Fleet approximately every eight hours.
 
 ## Step 3. Download the configuration profile
 
@@ -237,7 +235,7 @@ Replace `<your-team-slug>` with your Smallstep team slug (found in [**Settings �
 
 <Alert severity="info">
 <div>
-If your fleet includes multiple Linux distributions or architectures, create separate software entries for each package variant. Use [Fleet labels](https://fleetdm.com/guides/managing-labels-in-fleet) to target `.deb` packages to Debian/Ubuntu hosts and `.rpm` packages to RHEL/Fedora hosts. See the [GitOps section](#gitops-configure-fleet-with-fleetctl) for a complete example with label targeting.
+If your fleet includes multiple Linux distributions or architectures, create separate software entries for each package variant. Use [Fleet labels](https://fleetdm.com/guides/managing-labels-in-fleet) to target `.deb` packages to Debian/Ubuntu hosts and `.rpm` packages to RHEL/Fedora hosts. See the [GitOps section](#gitops-with-fleetctl) for a complete example with label targeting.
 </div>
 </Alert>
 
@@ -281,16 +279,22 @@ Once the extension is active on your Linux devices, create a Fleet report to col
    - Enable **Linux** as **Target**
    - Select **All hosts**
 7. Click **Save**
+8. Note the numeric ID of the Smallstep enrollment report that was just created
 
-## Step 4. Link enrollment report in Smallstep
+## Step 4. Connect Fleet to Smallstep
 
-Once the enrollment report is configured in Fleet, the Smallstep platform needs to know about its existence, so that it can gather the data reported through it.
+Now you'll add your Fleet API credentials to Smallstep.
 
-1. Note the numeric ID of the Smallstep enrollment report that was just created
-2. In the Smallstep console, edit your Fleet configuration
-3. Set the **Enrollment Query ID** to the numeric ID
+1. In the Smallstep console, go to [**Settings → Device Management**](https://smallstep.com/app/?next=/settings/devices)
+2. Under Available Providers, find **Fleet** and click **Connect**
+3. Fill in the fields:
+   - **Name/Alias**: An optional identifier for this connection (for example, `Production Fleet`)
+   - **API Base URL**: Your Fleet server URL (for example, `https://fleet.example.com`)
+   - **API Token**: Paste the [Fleet API token](#get-a-fleet-api-token) you created earlier
+   - **Enrollment Query ID**: The numeric ID of the Fleet enrollment report from the previous step.
+4. Click **Connect MDM**
 
-Your fleet's TPM information will begin syncing to Smallstep.
+Within a few minutes, you will see your Fleet devices in the [Devices](https://smallstep.com/app/?next=/devices/all) tab, and their TPM information will begin syncing to Smallstep. Your (full) Smallstep device inventory syncs from Fleet approximately every eight hours.
 
 ## Step 5. Linux agent configuration
 
@@ -370,9 +374,13 @@ The osquery extension can be installed by distributing the MSI to your devices, 
 
 ### MSI
 
-NOTE: the osquery extension MSI distribution is currently work in progress.
+<Alert severity="info">
+<div>
+The osquery extension MSI distribution is currently work in progress.
+</div>
+</Alert>
 
-1. Download the `step-agent-osquery.ext.exe` MSI for your Windows target architecture(s) from [Smallstep's releases](https://releases.smallstep.com)
+1. Download the `step-agent-osquery` extension MSI for your Windows target architecture(s) from [Smallstep's releases](https://releases.smallstep.com)
 2. In Fleet, go to **Software**
 3. Click **Add software**. Ensure a fleet is selected; software is configured per-fleet
 4. Select **Custom package**
@@ -427,7 +435,7 @@ The agent needs two values:
 - `TeamSlug` — your Smallstep team slug (found in [**Settings → Team**](https://smallstep.com/app/?next=/settings/team))
 - `CAFingerprint` — the SHA-256 root fingerprint of your Smallstep Agents authority (found in [**Certificate Manager → Authorities**](https://smallstep.com/app/?next=/cm/authorities) under the Agents authority)
 
-Save the following as `smallstep-agent-config.ps1`, replacing `<team-slug>` and `<team-name>` with your values:
+Save the following as `smallstep-agent-config.ps1`, replacing `<team-slug>` and `<agents-authority-root-sha256-fingerprint>` with your values:
 
 ```powershell
 $RegistryPath = "HKLM:\Software\Policies\Smallstep"
@@ -461,7 +469,7 @@ For self-healing enforcement, you can pair this with a [policy automation](https
 5. After connecting, temporarily save the following values:
    - Under **Authority Certificates**, copy the SHA256 fingerprint of the Agents Root CA certificate.
 
-Within a few minutes, you will see your Fleet devices in the [Devices](https://smallstep.com/app/?next=/devices/all) tab. Your Smallstep device inventory syncs from Fleet approximately every four hours.
+Within a few minutes, you will see your Fleet devices in the [Devices](https://smallstep.com/app/?next=/devices/all) tab. Your (full) Smallstep device inventory syncs from Fleet approximately every eight hours.
 
 ## Step 5. Deploy the Smallstep agent
 
