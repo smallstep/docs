@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { annotations, plainText, summary } from './report.mjs'
+import { annotations, inert, plainText, summary } from './report.mjs'
 
 const violation = (overrides) => ({
   rule: 'R1',
@@ -62,6 +62,15 @@ describe('annotations', () => {
   })
 })
 
+describe('inert', () => {
+  it('wraps text so the runner reads no workflow command in it', () => {
+    assert.equal(
+      inert('a\n::error::x\n##[error]y', 'token'),
+      '::stop-commands::token\na\n::error::x\n##[error]y\n::token::'
+    )
+  })
+})
+
 describe('summary', () => {
   it('groups errors, new warnings and warnings already on the base', () => {
     const markdown = summary([oldWarning, newWarning, removedPage])
@@ -73,11 +82,34 @@ describe('summary', () => {
       '### New warnings',
       '### Warnings already on the base branch'
     ])
-    assert.match(
-      markdown,
-      /- \*\*R9b\*\* `a\.mdx:3`: a\.mdx links to \/docs\/gone/
+    const lines = markdown.split('\n')
+    assert.ok(
+      lines.includes(
+        String.raw`- **R9b** a\.mdx\:3 — a\.mdx links to \/docs\/gone\, which is not a page\.`
+      )
     )
-    assert.match(markdown, /- \*\*R1\*\* `manifest\.json`: \/docs\/foo/)
+    assert.ok(
+      lines.includes(
+        String.raw`- **R1** manifest\.json — \/docs\/foo works before this change but not after it\.`
+      )
+    )
+  })
+
+  it('renders text from the change as plain text', () => {
+    const markdown = summary([
+      violation({
+        file: 'odd`name.mdx',
+        message: 'see [here](https://evil.example)\n# Fake <img src=x>'
+      })
+    ])
+
+    assert.ok(
+      markdown
+        .split('\n')
+        .includes(
+          String.raw`- **R1** odd\`name\.mdx — see \[here\]\(https\:\/\/evil\.example\) ⏎ \# Fake \<img src\=x\>`
+        )
+    )
   })
 
   it('says when there is nothing to report', () => {
@@ -86,6 +118,16 @@ describe('summary', () => {
 })
 
 describe('plainText', () => {
+  it('keeps each violation on one line', () => {
+    assert.equal(
+      plainText([violation({ message: 'a\n::error::x\r\nb\u001b[31mc' })]),
+      [
+        'Redirect check: 1 error, 0 new warnings, 0 existing warnings',
+        'error R1 manifest.json: a ⏎ ::error::x ⏎ b\ufffd[31mc'
+      ].join('\n')
+    )
+  })
+
   it('prints the counts and one line per violation', () => {
     assert.equal(
       plainText([newWarning, removedPage]),

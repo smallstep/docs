@@ -188,6 +188,17 @@ describe('checkRedirects', () => {
       const [violation] = checkRedirects({ base, head })
 
       assert.equal(violation.line, 3)
+      assert.match(violation.message, /at line 3, column 1/)
+    })
+
+    it('does not quote the manifest in a JSON error', () => {
+      const base = revision({ routes: [page('/foo.mdx')] })
+      const head = revision('{"routes":\n::error::forged}')
+
+      const [violation] = checkRedirects({ base, head })
+
+      assert.match(violation.message, /isn't valid JSON/)
+      assert.doesNotMatch(violation.message, /forged|\n/)
     })
 
     it('skips R1 and warns when the base manifest is unreadable', () => {
