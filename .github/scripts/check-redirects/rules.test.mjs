@@ -105,6 +105,22 @@ describe('checkRedirects', () => {
       )
     })
 
+    it('fails a removed page nested under a heading route', () => {
+      const heading = (...routes) => ({
+        title: 'Smallstep Documentation',
+        routes
+      })
+      const base = revision({
+        routes: [heading(page('/foo.mdx'), page('/bar.mdx'))]
+      })
+      const head = revision({ routes: [heading(page('/bar.mdx'))] })
+
+      assert.deepEqual(
+        checkRedirects({ base, head }).map(({ key }) => key),
+        ['R1 /docs/foo']
+      )
+    })
+
     it('passes when every page still works', () => {
       const base = revision({ routes: [page('/foo.mdx')] })
       const head = revision({ routes: [page('/foo.mdx'), page('/bar.mdx')] })

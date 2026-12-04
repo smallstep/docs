@@ -110,6 +110,17 @@ describe('check-redirects.mjs', () => {
     assert.match(result.stdout, /0 errors/)
   })
 
+  it('exits 0 when it finds only warnings', () => {
+    const dir = repo({ ...twoPages, 'manifest.json': '{ "routes": [ }' })
+    git(dir, 'switch', '--quiet', '--create', 'feature')
+    commit(dir, { 'manifest.json': manifest('/foo.mdx', '/bar.mdx') })
+
+    const result = run(dir, ['--base', 'main', '--head', 'feature'])
+
+    assert.equal(result.status, 0)
+    assert.match(result.stdout, /0 errors, 0 new warnings, 1 existing warning/)
+  })
+
   it('checks the working tree when no head is given', () => {
     const dir = repo(twoPages)
     write(dir, { 'manifest.json': manifest('/bar.mdx') })
