@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { performance } from 'node:perf_hooks'
+
+import { docsLinks } from './links.mjs'
+
+const links = (file, text) =>
+  docsLinks(file, text).map(({ line, url }) => `${line} ${url}`)
+
+describe('docsLinks', () => {
+  it('reads an inline link to a docs URL', () => {
+    assert.deepEqual(
+      links(
+        'ssh/README.mdx',
+        'See [step-ca](https://smallstep.com/docs/step-ca/).'
+      ),
+      ['1 /docs/step-ca']
+    )
+  })
+
+  it('reads a /docs path and drops its fragment and query', () => {
+    assert.deepEqual(
+      links('ssh/README.mdx', 'See [hosts](/docs/ssh/hosts?os=linux#keys).'),
+      ['1 /docs/ssh/hosts']
+    )
+  })
+
+  it("resolves a relative link against the file's directory, as the site does", () => {
+    const text = [
+      '[templates](templates.mdx#syntax)',
+      '[guide](../tutorials/acme.mdx)',
+      '[CLI](../step-cli/README.mdx)',
+      '[this section](README.mdx)'
+    ].join('\n')
+
+    assert.deepEqual(links('step-ca/provisioners.mdx', text), [
+      '1 /docs/step-ca/templates',
+      '2 /docs/tutorials/acme',
+      '3 /docs/step-cli',
+      '4 /docs/step-ca'
+    ])
+  })
+
+  it('resolves a relative link from a README against its own directory', () => {
+    assert.deepEqual(
+      links('step-cli/reference/ca/README.mdx', 'See [email](email/).'),
+      ['1 /docs/step-cli/reference/ca/email']
+    )
+  })
+
+  it('resolves a JSX href as a browser does, from the page URL', () => {
+    const wired = links(
+      'tutorials/protect-wired-networks.mdx',
+      'Set up <a href="./protect-wireless-networks.mdx">wireless</a>.'
+    )
+    const ssh = links(
+      'ssh/README.mdx',
+      `<a href="../step-ca">step-ca</a> and <Link href='/docs/mtls/'>mTLS</Link>`
+    )
+
+    assert.deepEqual(wired, [
+      '1 /docs/tutorials/protect-wired-networks/protect-wireless-networks.mdx'
+    ])
+    assert.deepEqual(ssh, ['1 /docs/step-ca', '1 /docs/mtls'])
+  })
+
+  it('reads reference definitions but not footnotes', () => {
+    const text = [
+      '[ca]: https://smallstep.com/docs/step-ca',
+      '[^1]: https://smallstep.com/docs/gone'
+    ].join('\n')
+
+    assert.deepEqual(links('ssh/README.mdx', text), ['1 /docs/step-ca'])
+  })
+
+  it('reads autolinks and bare URLs without trailing punctuation', () => {
+    const text = [
+      'See <https://smallstep.com/docs/ssh>.',
+      'Templates: https://smallstep.com/docs/step-ca/templates/index.html#syntax.'
+    ].join('\n')
+
+    assert.deepEqual(links('ssh/README.mdx', text), [
+      '1 /docs/ssh',
+      '2 /docs/step-ca/templates'
+    ])
+  })
+
+  it('skips images, code, other schemes and hosts, anchors and assets', () => {
+    const text = [
+      '![diagram](https://smallstep.com/docs/step-ca)',
+      '```bash',
+      'curl https://smallstep.com/docs/inside-a-fence',
+      '```',
+      'Run `open https://smallstep.com/docs/inline-code` now.',
+      'Run ``a ` tick https://smallstep.com/docs/double-ticks`` too.',
+      '[mail](mailto:support@smallstep.com)',
+      '[other](https://example.com/docs/step-ca)',
+      '[plain http](http://smallstep.com/docs/old)',
+      '[anchor](#install)',
+      '<a href="chrome://settings">settings</a>',
+      '[sheet](https://smallstep.com/docs/sheet.pdf)',
+      '[logo](../graphics/logo.png)'
+    ].join('\n')
+
+    assert.deepEqual(links('step-ca/README.mdx', text), [])
+  })
+
+  it('skips a fence indented inside a list item', () => {
+    const text = [
+      '1. Fetch it:',
+      '    ```',
+      '    curl https://smallstep.com/docs/inside-a-fence',
+      '    ```',
+      '2. Read [the guide](https://smallstep.com/docs/step-ca).'
+    ].join('\n')
+
+    assert.deepEqual(links('ssh/README.mdx', text), ['5 /docs/step-ca'])
+  })
+
+  it('reads each link once when the text repeats the URL', () => {
+    assert.deepEqual(
+      links(
+        'ssh/README.mdx',
+        '[https://smallstep.com/docs/ssh](https://smallstep.com/docs/ssh)'
+      ),
+      ['1 /docs/ssh']
+    )
+  })
+
+  it('stays fast on hostile input', () => {
+    const hostile = [
+      '['.repeat(100_000),
+      '[a]('.repeat(25_000),
+      '](x'.repeat(30_000),
+      '` a'.repeat(30_000),
+      'https://smallstep.com/docs/' + 'a'.repeat(100_000),
+      '<a href="' + 'b'.repeat(100_000),
+      '[x]: ' + 'c'.repeat(100_000)
+    ].join('\n')
+
+    const start = performance.now()
+    docsLinks('ssh/README.mdx', hostile)
+
+    assert.ok(performance.now() - start < 1000)
+  })
+})

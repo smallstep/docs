@@ -466,3 +466,80 @@ describe('checkRedirects: manifest integrity', () => {
     assert.equal(violations[0].line, lineOf(head, '"path": "/foo/README.mdx"'))
   })
 })
+
+describe('checkRedirects: links', () => {
+  const reference = page('/step-cli/reference/README.mdx')
+  const before = {
+    routes: [page('/README.mdx'), page('/old.mdx'), page('/new.mdx'), reference]
+  }
+  const after = {
+    routes: [page('/README.mdx'), page('/new.mdx'), reference],
+    redirects: [{ source: '/docs/old', destination: '/docs/new' }]
+  }
+  const outcome = (violations) =>
+    violations.map(
+      ({ rule, severity, introduced, file, line }) =>
+        `${rule} ${severity}${introduced ? '' : ' (base)'} ${file}:${line}`
+    )
+
+  it('R9: fails a link to a page the change removes, even with a redirect', () => {
+    const mdx = { 'new.mdx': '# New\n\nIt replaces [the old page](old.mdx).\n' }
+
+    const violations = checkRedirects({
+      base: revision(before, { mdx }),
+      head: revision(after, { mdx })
+    })
+
+    assert.deepEqual(outcome(violations), ['R9 error new.mdx:3'])
+    assert.match(violations[0].message, /\/docs\/old/)
+  })
+
+  it('R9: only warns when a generated reference page has the link', () => {
+    const mdx = { 'step-cli/reference/README.mdx': 'See [old](/docs/old).\n' }
+
+    const violations = checkRedirects({
+      base: revision(before, { mdx }),
+      head: revision(after, { mdx })
+    })
+
+    assert.deepEqual(outcome(violations), [
+      'R9 warning step-cli/reference/README.mdx:1'
+    ])
+  })
+
+  it('R9b: warns about a new link to a URL that is not a page', () => {
+    const violations = checkRedirects({
+      base: revision(before, { mdx: { 'new.mdx': '# New\n' } }),
+      head: revision(before, {
+        mdx: { 'new.mdx': '# New\n[gone](/docs/gone)\n' }
+      })
+    })
+
+    assert.deepEqual(outcome(violations), ['R9b warning new.mdx:2'])
+  })
+
+  it('R9b: reports a link that is already broken on the base as existing', () => {
+    const mdx = { 'new.mdx': '[gone](/docs/gone)\n' }
+
+    const violations = checkRedirects({
+      base: revision(before, { mdx }),
+      head: revision(before, { mdx })
+    })
+
+    assert.deepEqual(outcome(violations), ['R9b warning (base) new.mdx:1'])
+  })
+
+  it('passes links to pages', () => {
+    const mdx = {
+      'new.mdx': '[home](/docs) and [new](https://smallstep.com/docs/new/)\n'
+    }
+
+    assert.deepEqual(
+      checkRedirects({
+        base: revision(before, { mdx }),
+        head: revision(before, { mdx })
+      }),
+      []
+    )
+  })
+})
