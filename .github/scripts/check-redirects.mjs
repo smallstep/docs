@@ -5,12 +5,18 @@
 // compares the head with the merge base of the two.
 
 import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 
-import { annotations, plainText, summary } from './check-redirects/report.mjs'
+import {
+  annotations,
+  inert,
+  plainText,
+  summary
+} from './check-redirects/report.mjs'
 import { checkRedirects } from './check-redirects/rules.mjs'
 
 const USAGE =
@@ -27,6 +33,11 @@ const MAX_BUFFER = 512 * 1024 * 1024
  * @returns {number} The exit code
  */
 export function main(argv, env = process.env) {
+  // Output quotes text from the change. On a runner, only the annotations may
+  // be read as workflow commands.
+  const shown = (text) =>
+    env.GITHUB_ACTIONS === 'true' ? inert(text, randomUUID()) : text
+
   let options
   try {
     options = parseArgs({
@@ -37,7 +48,7 @@ export function main(argv, env = process.env) {
       }
     }).values
   } catch (err) {
-    console.error(`${err.message}\n${USAGE}`)
+    console.error(shown(`${err.message}\n${USAGE}`))
     return 2
   }
 
@@ -46,7 +57,9 @@ export function main(argv, env = process.env) {
     violations = runCheck({ cwd: process.cwd(), ...options })
   } catch (err) {
     const detail = err.stderr?.toString().trim() || err.message
-    console.error(`check-redirects couldn't read the revisions: ${detail}`)
+    console.error(
+      shown(`check-redirects couldn't read the revisions: ${detail}`)
+    )
     return 2
   }
 
@@ -56,7 +69,7 @@ export function main(argv, env = process.env) {
       appendFileSync(env.GITHUB_STEP_SUMMARY, summary(violations))
     }
   }
-  console.log(plainText(violations))
+  console.log(shown(plainText(violations)))
   return violations.some(({ severity }) => severity === 'error') ? 1 : 0
 }
 
