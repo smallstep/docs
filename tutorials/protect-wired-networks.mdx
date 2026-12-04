@@ -189,23 +189,29 @@ The new resource appears in the dashboard under [Protect → Ethernet](https://s
 ## Agent-managed clients
 
 On Linux, if your devices run the [Smallstep Agent](../platform/smallstep-agent.mdx), you're done.
+
 On its next sync, the agent on every device matching the credential's policy will
 request a hardware-bound client certificate,
 install the RADIUS server CA as trusted,
-and create the wired 802.1X connection in NetworkManager.
+and configure the wired 802.1X network profile in NetworkManager.
 
-On Windows and macOS, the agent issues and renews the client certificate,
+On Windows, the agent requests and renews the client certificate,
 but it does not configure the wired network profile.
-Deploy the wired profile with your MDM instead.
-For Windows, see [Windows with Intune](#windows-with-intune-agent-credential--oma-uri-profile)
-or [Windows with Workspace ONE UEM](#windows-with-workspace-one-uem) below.
+Deliver the wired profile with your MDM, as described in [MDM-managed clients](#mdm-managed-clients) below.
+The credential reports a warning status on these devices,
+because the agent cannot apply the wired configuration itself.
+The certificate is still issued and renewed.
+
+On macOS, the agent does not configure the wired network profile,
+and an MDM profile cannot use a certificate issued by the agent.
+To protect wired macOS clients, use your MDM to issue the client certificate
+and deliver the wired network profile together.
+For an example of MDM-issued certificates, see [macOS and iOS with Jamf Pro (SCEP)](./protect-wireless-networks.mdx#macos-and-ios-with-jamf-pro-scep) in the wireless guide.
 
 ## MDM-managed clients
 
-Deliver the wired network profile with your MDM
+On Windows, deliver the wired network profile with your MDM
 while the Smallstep Agent manages the credential itself.
-On Windows and macOS, this is how the wired profile reaches the device.
-On Linux, it's optional, and useful when you need a custom 802.1X configuration.
 
 ### Windows with Intune (agent credential + OMA-URI profile)
 
