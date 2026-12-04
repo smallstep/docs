@@ -16,6 +16,13 @@
 
 const REFERENCE_PREFIX = '/docs/step-cli/reference/'
 
+// smallstep.com matches a source exactly against /docs/<slug>, so a source is
+// /docs plus at least one segment with no query, fragment, empty segment,
+// trailing slash or pattern syntax. A destination may be /docs itself and may
+// end in a fragment.
+const SOURCE = /^\/docs(?:\/[^/?#:*(]+)+$/
+const DESTINATION = /^\/docs(?:\/[^/?#:*(]+)*(?:#.*)?$/
+
 /**
  * Compares a PR's head with its base.
  *
@@ -37,6 +44,7 @@ export function checkRedirects({ base, head }) {
       }
     ]
   }
+  const headSite = readSite(headRead.manifest, head)
 
   const baseRead = readManifest(base.manifestText)
   if (baseRead.problem) {
@@ -48,11 +56,28 @@ export function checkRedirects({ base, head }) {
         introduced: false,
         file: 'manifest.json',
         message: `The base manifest.json is unreadable (${baseRead.problem}), so R1 and R9 were skipped and every other finding is a warning.`
-      }
+      },
+      ...headSite.findings.map((finding) => ({
+        ...finding,
+        severity: 'warning',
+        introduced: false
+      }))
     ]
   }
+  const baseSite = readSite(baseRead.manifest, base)
+  const onBase = new Set(baseSite.findings.map(({ key }) => key))
 
-  return removedUrls(baseRead.manifest, headRead.manifest)
+  return [
+    ...removedUrlViolations(baseSite, headSite),
+    ...headSite.findings.map((finding) => {
+      const introduced = !onBase.has(finding.key)
+      return {
+        ...finding,
+        severity: introduced ? 'error' : 'warning',
+        introduced
+      }
+    })
+  ]
 }
 
 /**
@@ -105,10 +130,162 @@ export function pageUrl(path) {
   return ['/docs', ...segments].join('/')
 }
 
-function removedUrls(baseManifest, headManifest) {
-  const working = workingUrls(headManifest)
-  return [...workingUrls(baseManifest)]
-    .filter((url) => !working.has(url) && !url.startsWith(REFERENCE_PREFIX))
+// What one revision serves, and the problems it has on its own. Findings get
+// their severity once the head is compared with the base.
+function readSite(manifest, revision) {
+  const pages = pageUrls(manifest.routes)
+  const lines = lineFinder(revision.manifestText)
+  const redirects = readRedirects(manifest, pages, lines)
+  return {
+    pages,
+    working: new Set([...pages.keys(), ...redirects.sources]),
+    findings: redirects.findings
+  }
+}
+
+// R2–R6. A source works only when its entry passes R2–R4.
+function readRedirects(manifest, pages, lines) {
+  const findings = []
+  const sources = new Set()
+  if (!('redirects' in manifest)) return { sources, findings }
+
+  if (!Array.isArray(manifest.redirects)) {
+    findings.push(
+      manifestFinding(
+        'R2',
+        'R2 redirects',
+        lines.redirectsKey(),
+        '`redirects` in manifest.json must be an array.'
+      )
+    )
+    return { sources, findings }
+  }
+
+  const seen = new Set()
+  const duplicated = new Set()
+  for (const entry of manifest.redirects) {
+    if (!isEntry(entry)) {
+      const written = JSON.stringify(entry)
+      findings.push(
+        manifestFinding(
+          'R2',
+          `R2 ${written}`,
+          undefined,
+          `Each redirect must be an object with exactly "source" and "destination", both strings: ${written}`
+        )
+      )
+      continue
+    }
+
+    const { source, destination } = entry
+    const line = lines.source(source)
+    const goodSource = isSource(source)
+    let works = goodSource
+
+    if (!goodSource) {
+      findings.push(
+        manifestFinding(
+          'R3',
+          `R3 ${source}`,
+          line,
+          `The redirect source ${source} must be /docs/ plus at least one segment, with no trailing slash, query, fragment, .mdx, ":", "*" or "(".`
+        )
+      )
+    }
+
+    if (!isDestination(destination)) {
+      works = false
+      findings.push(
+        manifestFinding(
+          'R4',
+          `R4 ${source} ${destination}`,
+          line,
+          `The redirect from ${source} goes to ${destination}, which must be /docs or a /docs/ path, optionally with a #fragment, and with no trailing slash, query, .mdx, ":", "*" or "(".`
+        )
+      )
+    } else if (!pages.has(destination.replace(/#.*$/, ''))) {
+      works = false
+      findings.push(
+        manifestFinding(
+          'R4',
+          `R4 ${source} ${destination}`,
+          line,
+          `The redirect from ${source} goes to ${destination}, which isn't a docs page after this change.`
+        )
+      )
+    }
+
+    if (!goodSource) continue
+    if (pages.has(source)) {
+      findings.push(
+        manifestFinding(
+          'R5',
+          `R5 ${source}`,
+          line,
+          `${source} is both a page and a redirect source, so the redirect hides the page. Remove the redirect or the page.`
+        )
+      )
+    }
+    if (seen.has(source)) {
+      if (!duplicated.has(source)) {
+        duplicated.add(source)
+        findings.push(
+          manifestFinding(
+            'R6',
+            `R6 ${source}`,
+            line,
+            `More than one redirect has the source ${source}. Keep one.`
+          )
+        )
+      }
+      continue
+    }
+    seen.add(source)
+    if (works) sources.add(source)
+  }
+  return { sources, findings }
+}
+
+function manifestFinding(rule, key, line, message) {
+  return { rule, key, file: 'manifest.json', line, message }
+}
+
+const isEntry = (entry) =>
+  isObject(entry) &&
+  Object.keys(entry).length === 2 &&
+  typeof entry.source === 'string' &&
+  typeof entry.destination === 'string'
+
+const isSource = (source) => SOURCE.test(source) && !source.endsWith('.mdx')
+
+const isDestination = (destination) =>
+  DESTINATION.test(destination) && !/\.mdx(?:#|$)/.test(destination)
+
+// Annotations point at the first line that holds a value. JSON.stringify
+// writes the value the way the manifest does.
+function lineFinder(text) {
+  const lines = text.split('\n')
+  const find = (matches, from = 0) => {
+    const index = lines.findIndex((line, i) => i >= from && matches(line))
+    return index === -1 ? undefined : index + 1
+  }
+  const redirectsKey = () => find((line) => /"redirects"\s*:/.test(line))
+  return {
+    redirectsKey,
+    source: (source) =>
+      find(
+        (line) =>
+          /"source"\s*:/.test(line) && line.includes(JSON.stringify(source)),
+        (redirectsKey() ?? 1) - 1
+      )
+  }
+}
+
+function removedUrlViolations(baseSite, headSite) {
+  return [...baseSite.working]
+    .filter(
+      (url) => !headSite.working.has(url) && !url.startsWith(REFERENCE_PREFIX)
+    )
     .map((url) => ({
       rule: 'R1',
       key: `R1 ${url}`,
@@ -117,10 +294,6 @@ function removedUrls(baseManifest, headManifest) {
       file: 'manifest.json',
       message: `${url} works before this change but not after it. Add a redirect to "redirects" in manifest.json: { "source": "${url}", "destination": "/docs/…" }`
     }))
-}
-
-function workingUrls(manifest) {
-  return new Set(pageUrls(manifest.routes).keys())
 }
 
 function pageUrls(routes, urls = new Map()) {
