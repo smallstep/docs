@@ -3,11 +3,24 @@ import { describe, it } from 'node:test'
 
 import { checkRedirects, pageUrl, readManifest } from './rules.mjs'
 
-const revision = (manifest) => ({
+// Every manifest path has a file unless `files` says otherwise.
+const revision = (manifest, { files } = {}) => ({
   manifestText:
     typeof manifest === 'string' ? manifest : JSON.stringify(manifest, null, 2),
-  paths: new Set()
+  paths: new Set(files ?? routeFiles(manifest))
 })
+
+const routeFiles = (manifest) => {
+  const walk = (routes = []) =>
+    routes.flatMap((route) => [
+      ...(route.path ? [route.path.slice(1)] : []),
+      ...walk(route.routes)
+    ])
+  return typeof manifest === 'string' ? [] : walk(manifest.routes)
+}
+
+const lineOf = (revision, text) =>
+  revision.manifestText.split('\n').findIndex((line) => line.includes(text)) + 1
 
 const page = (path) => ({ title: path, path })
 
@@ -403,5 +416,52 @@ describe('checkRedirects: R1 with redirects', () => {
         .sort(),
       ['R1', 'R4']
     )
+  })
+})
+
+describe('checkRedirects: manifest integrity', () => {
+  const outcome = (violations) =>
+    violations.map(
+      ({ rule, severity, introduced }) =>
+        `${rule} ${severity}${introduced ? '' : ' (base)'}`
+    )
+
+  it('R7: fails a manifest path with no file, at its line', () => {
+    const base = revision({ routes: [page('/foo.mdx')] })
+    const head = revision(
+      { routes: [page('/foo.mdx'), page('/new.mdx')] },
+      { files: ['foo.mdx'] }
+    )
+
+    const violations = checkRedirects({ base, head })
+
+    assert.deepEqual(outcome(violations), ['R7 error'])
+    assert.match(violations[0].message, /\/new\.mdx/)
+    assert.equal(violations[0].line, lineOf(head, '"/new.mdx"'))
+  })
+
+  it('R7: warns about a file that is already missing on the base', () => {
+    const manifest = { routes: [page('/foo.mdx'), page('/gone.mdx')] }
+
+    const violations = checkRedirects({
+      base: revision(manifest, { files: ['foo.mdx'] }),
+      head: revision(manifest, { files: ['foo.mdx'] })
+    })
+
+    assert.deepEqual(outcome(violations), ['R7 warning (base)'])
+  })
+
+  it('R8: fails two manifest paths with the same URL, at the second one', () => {
+    const base = revision({ routes: [page('/foo.mdx')] })
+    const head = revision({
+      routes: [page('/foo.mdx'), page('/foo/README.mdx')]
+    })
+
+    const violations = checkRedirects({ base, head })
+
+    assert.deepEqual(outcome(violations), ['R8 error'])
+    assert.match(violations[0].message, /\/foo\.mdx.*\/foo\/README\.mdx/)
+    assert.match(violations[0].message, /\/docs\/foo\b/)
+    assert.equal(violations[0].line, lineOf(head, '"/foo/README.mdx"'))
   })
 })
