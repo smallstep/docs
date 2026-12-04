@@ -49,6 +49,22 @@ describe('replays of docs history', () => {
     ])
   })
 
+  // step-travis-ci pushed this straight to main and removed ten beta/ca
+  // reference pages. Removed reference pages need no redirect.
+  it('passes a step-ci push that removed only reference pages', (t) => {
+    const violations = replay(t, '5184bd81^1', '5184bd81')
+    if (!violations) return
+
+    assert.deepEqual(violations, [])
+  })
+
+  it('finds nothing on main', (t) => {
+    const violations = replay(t, '247185f', '247185f')
+    if (!violations) return
+
+    assert.deepEqual(violations, [])
+  })
+
   it('fails PR #493 for exactly the tutorial it removed', (t) => {
     const violations = replay(t, '63979d5f^1', '63979d5f')
     if (!violations) return
