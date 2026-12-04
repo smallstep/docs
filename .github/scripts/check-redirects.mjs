@@ -85,16 +85,22 @@ export function runCheck({ cwd, base, head }) {
  */
 export function readCommit(root, rev) {
   const commit = git(root, 'rev-parse', '--verify', `${rev}^{commit}`).trim()
-  const paths = git(root, 'ls-tree', '-r', '-z', '--name-only', commit)
+  const entries = git(root, 'ls-tree', '-r', '-z', '--full-tree', commit)
     .split('\0')
     .filter(Boolean)
-  const wanted = paths.filter(isRead)
+    .map(treeEntry)
+  const wanted = entries.filter(
+    ({ type, path }) => type === 'blob' && isRead(path)
+  )
   const texts = catFile(
     root,
-    wanted.map((path) => `${commit}:${path}`)
+    wanted.map(({ oid }) => oid)
   )
-  const byPath = new Map(wanted.map((path, index) => [path, texts[index]]))
-  return revision(paths, (path) => byPath.get(path))
+  const byPath = new Map(wanted.map(({ path }, index) => [path, texts[index]]))
+  return revision(
+    entries.map(({ path }) => path),
+    (path) => byPath.get(path)
+  )
 }
 
 /**
@@ -132,28 +138,41 @@ function revision(paths, read) {
 
 const isRead = (path) => path === 'manifest.json' || path.endsWith('.mdx')
 
-// One git process per revision instead of one per file.
-function catFile(root, specs) {
-  if (specs.length === 0) return []
+// "<mode> <type> <oid>\t<path>". The path is stored as is and may contain a
+// newline, so contents are requested by object id, never by path.
+function treeEntry(entry) {
+  const tab = entry.indexOf('\t')
+  const [, type, oid] = entry.slice(0, tab).split(' ')
+  return { type, oid, path: entry.slice(tab + 1) }
+}
+
+// One git process per revision instead of one per file. Each answer must match
+// its request, so no file can be handed another file's contents.
+function catFile(root, oids) {
+  if (oids.length === 0) return []
   const output = execFileSync('git', ['cat-file', '--batch'], {
     cwd: root,
-    input: specs.join('\n') + '\n',
+    input: oids.join('\n') + '\n',
     maxBuffer: MAX_BUFFER,
     stdio: ['pipe', 'pipe', 'pipe']
   })
 
   const texts = []
   let offset = 0
-  for (const spec of specs) {
+  for (const oid of oids) {
     const headerEnd = output.indexOf(0x0a, offset)
-    const header = output.toString('utf8', offset, headerEnd)
-    offset = headerEnd + 1
-    if (header.endsWith(' missing')) {
-      throw new Error(`git cat-file found no ${spec}`)
+    const [answer, type, size] = output
+      .toString('utf8', offset, headerEnd)
+      .split(' ')
+    if (answer !== oid || type !== 'blob' || !/^\d+$/.test(size)) {
+      throw new Error(`git cat-file didn't return blob ${oid}`)
     }
-    const size = Number(header.slice(header.lastIndexOf(' ') + 1))
-    texts.push(output.toString('utf8', offset, offset + size))
-    offset += size + 1
+    offset = headerEnd + 1
+    texts.push(output.toString('utf8', offset, offset + Number(size)))
+    offset += Number(size) + 1
+  }
+  if (offset !== output.length) {
+    throw new Error('git cat-file returned more than was requested')
   }
   return texts
 }
