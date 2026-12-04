@@ -216,3 +216,193 @@ describe('checkRedirects', () => {
     })
   })
 })
+
+describe('checkRedirects: redirect entries', () => {
+  const pages = [page('/README.mdx'), page('/new.mdx')]
+  const site = (redirects) =>
+    revision(
+      redirects === undefined ? { routes: pages } : { routes: pages, redirects }
+    )
+  const check = (redirects, baseRedirects) =>
+    checkRedirects({ base: site(baseRedirects), head: site(redirects) })
+  const outcome = (violations) =>
+    violations.map(
+      ({ rule, severity, introduced }) =>
+        `${rule} ${severity}${introduced ? '' : ' (base)'}`
+    )
+
+  it('accepts redirects to a page, with or without a fragment', () => {
+    const redirects = [
+      { source: '/docs/old', destination: '/docs/new' },
+      { source: '/docs/older', destination: '/docs/new#install' },
+      { source: '/docs/oldest', destination: '/docs' }
+    ]
+
+    assert.deepEqual(check(redirects), [])
+  })
+
+  describe('R2', () => {
+    const malformed = [
+      ['redirects that are not an array', {}],
+      ['an entry that is not an object', ['/docs/old']],
+      ['a null entry', [null]],
+      ['a missing destination', [{ source: '/docs/old' }]],
+      [
+        'a source that is not a string',
+        [{ source: 1, destination: '/docs/new' }]
+      ],
+      [
+        'a key other than source and destination',
+        [{ source: '/docs/old', destination: '/docs/new', permanent: true }]
+      ]
+    ]
+
+    for (const [name, redirects] of malformed) {
+      it(`fails ${name}`, () => {
+        assert.deepEqual(outcome(check(redirects)), ['R2 error'])
+      })
+    }
+  })
+
+  describe('R3', () => {
+    const sources = [
+      ['/docs', 'no segment after /docs'],
+      ['/docs/old/', 'a trailing slash'],
+      ['/docs//old', 'an empty segment'],
+      ['/docs/old.mdx', '.mdx'],
+      ['/docs/old?tab=linux', 'a query string'],
+      ['/docs/old#install', 'a fragment'],
+      ['/docs/cli/:slug*', 'pattern syntax'],
+      ['/docs/old(1)', 'a parenthesis'],
+      ['docs/old', 'no leading slash'],
+      ['/blog/old', 'a path outside /docs']
+    ]
+
+    for (const [source, problem] of sources) {
+      it(`fails a source with ${problem}: ${source}`, () => {
+        assert.deepEqual(
+          outcome(check([{ source, destination: '/docs/new' }])),
+          ['R3 error']
+        )
+      })
+    }
+
+    it("points at the line of the entry's source", () => {
+      const head = site([{ source: '/docs/old/', destination: '/docs/new' }])
+      const expected =
+        head.manifestText
+          .split('\n')
+          .findIndex((line) => line.includes('"/docs/old/"')) + 1
+
+      const [violation] = checkRedirects({ base: site(), head })
+
+      assert.equal(violation.file, 'manifest.json')
+      assert.equal(violation.line, expected)
+    })
+  })
+
+  describe('R4', () => {
+    const destinations = [
+      ['/docs/new/', 'a trailing slash'],
+      ['/docs/new?tab=linux', 'a query string'],
+      ['/docs/new.mdx', '.mdx'],
+      ['/docs/new:install', 'pattern syntax'],
+      ['https://smallstep.com/docs/new', 'a full URL'],
+      ['/blog/new', 'a path outside /docs'],
+      ['/docs/missing', 'a URL that is not a page'],
+      ['/docs/missing#install', 'a URL that is not a page, with a fragment']
+    ]
+
+    for (const [destination, problem] of destinations) {
+      it(`fails a destination with ${problem}: ${destination}`, () => {
+        assert.deepEqual(
+          outcome(check([{ source: '/docs/old', destination }])),
+          ['R4 error']
+        )
+      })
+    }
+  })
+
+  it('R5: fails a source that is also a page', () => {
+    const violations = check([{ source: '/docs/new', destination: '/docs' }])
+
+    assert.deepEqual(outcome(violations), ['R5 error'])
+    assert.match(violations[0].message, /\/docs\/new/)
+  })
+
+  it('R6: fails two redirects with the same source, once', () => {
+    const violations = check([
+      { source: '/docs/old', destination: '/docs/new' },
+      { source: '/docs/old', destination: '/docs' }
+    ])
+
+    assert.deepEqual(outcome(violations), ['R6 error'])
+    assert.match(violations[0].message, /\/docs\/old/)
+  })
+
+  it('warns about a problem that is already on the base', () => {
+    const redirects = [{ source: '/docs/old/', destination: '/docs/new' }]
+
+    assert.deepEqual(outcome(check(redirects, redirects)), [
+      'R3 warning (base)'
+    ])
+  })
+
+  it("turns the head's findings into warnings when the base manifest is unreadable", () => {
+    const violations = checkRedirects({
+      base: revision('{ "routes": [ }'),
+      head: site([{ source: '/docs/old/', destination: '/docs/new' }])
+    })
+
+    assert.deepEqual(outcome(violations), [
+      'manifest warning (base)',
+      'R3 warning (base)'
+    ])
+  })
+})
+
+describe('checkRedirects: R1 with redirects', () => {
+  const routes = (...paths) => paths.map(page)
+
+  it('passes when a removed page gets a redirect', () => {
+    const base = revision({
+      routes: routes('/README.mdx', '/old.mdx', '/new.mdx')
+    })
+    const head = revision({
+      routes: routes('/README.mdx', '/new.mdx'),
+      redirects: [{ source: '/docs/old', destination: '/docs/new' }]
+    })
+
+    assert.deepEqual(checkRedirects({ base, head }), [])
+  })
+
+  it('fails when a redirect goes away and no page takes its URL', () => {
+    const base = revision({
+      routes: routes('/README.mdx', '/new.mdx'),
+      redirects: [{ source: '/docs/old', destination: '/docs/new' }]
+    })
+    const head = revision({ routes: routes('/README.mdx', '/new.mdx') })
+
+    assert.deepEqual(
+      checkRedirects({ base, head }).map(({ key }) => key),
+      ['R1 /docs/old']
+    )
+  })
+
+  it('does not count a redirect to a missing page as working', () => {
+    const base = revision({
+      routes: routes('/README.mdx', '/old.mdx', '/new.mdx')
+    })
+    const head = revision({
+      routes: routes('/README.mdx', '/new.mdx'),
+      redirects: [{ source: '/docs/old', destination: '/docs/missing' }]
+    })
+
+    assert.deepEqual(
+      checkRedirects({ base, head })
+        .map(({ rule }) => rule)
+        .sort(),
+      ['R1', 'R4']
+    )
+  })
+})
