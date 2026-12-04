@@ -37,7 +37,7 @@ export function summary(violations) {
       lines.push('', `### ${heading}`, '')
       for (const violation of group) {
         lines.push(
-          `- **${violation.rule}** \`${location(violation)}\`: ${violation.message}`
+          `- **${violation.rule}** ${markdownText(location(violation))} — ${markdownText(violation.message)}`
         )
       }
     }
@@ -56,9 +56,21 @@ export function plainText(violations) {
     `Redirect check: ${counts(grouped(violations))}`,
     ...ordered(violations).map(
       (violation) =>
-        `${violation.severity} ${violation.rule} ${location(violation)}: ${violation.message}`
+        `${violation.severity} ${violation.rule} ${oneLine(location(violation))}: ${oneLine(violation.message)}`
     )
   ].join('\n')
+}
+
+/**
+ * Wraps text in a stop-commands block, so the Actions runner reads none of its
+ * lines as a workflow command, not even one that starts with :: or holds ##[.
+ *
+ * @param {string} text
+ * @param {string} token - Unguessable, so the text can't end the block itself
+ * @returns {string}
+ */
+export function inert(text, token) {
+  return `::stop-commands::${token}\n${text}\n::${token}::`
 }
 
 function grouped(violations) {
@@ -88,6 +100,17 @@ const counts = ({ errors, newWarnings, oldWarnings }) =>
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`
 
 const location = ({ file, line }) => (line ? `${file}:${line}` : file)
+
+// Messages quote text from the change, which can hold line breaks and other
+// control characters. A visible mark keeps each violation on one line.
+const oneLine = (text) =>
+  String(text)
+    .replace(/\r\n|\r|\n/g, ' ⏎ ')
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '\ufffd')
+
+// CommonMark lets any ASCII punctuation be escaped, which renders the text
+// as written: no links, images, HTML, headings or code spans.
+const markdownText = (text) => oneLine(text).replace(/[!-/:-@[-`{-~]/g, '\\$&')
 
 // The escaping @actions/core applies to workflow command data and properties.
 const escapeData = (value) =>

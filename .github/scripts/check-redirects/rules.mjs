@@ -68,9 +68,17 @@ export function readManifest(text) {
   try {
     manifest = JSON.parse(text)
   } catch (err) {
+    // V8's message quotes the manifest around the error, so keep only where it is.
+    const at = err.message.match(/\(line (\d+) column (\d+)\)/)
+    if (!at) {
+      return {
+        problem:
+          "manifest.json isn't valid JSON, and the parser gave no position; check the lines this change edits"
+      }
+    }
     return {
-      problem: `manifest.json isn't valid JSON: ${err.message}`,
-      line: syntaxErrorLine(err, text)
+      problem: `manifest.json isn't valid JSON at line ${at[1]}, column ${at[2]}`,
+      line: Number(at[1])
     }
   }
 
@@ -158,12 +166,3 @@ const isObject = (value) =>
 // The site finds a page by comparing /<slug>.mdx with each path.
 const isPagePath = (path) =>
   typeof path === 'string' && path.startsWith('/') && path.endsWith('.mdx')
-
-// V8 names the line in newer releases and only the offset in older ones.
-function syntaxErrorLine(err, text) {
-  const line = err.message.match(/\(line (\d+) column \d+\)/)
-  if (line) return Number(line[1])
-  const position = err.message.match(/at position (\d+)/)
-  if (position) return text.slice(0, Number(position[1])).split('\n').length
-  return undefined
-}
