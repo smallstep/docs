@@ -33,6 +33,36 @@ Issues and pull requests are welcome!
 
 Everything under `src/pages/docs/step-cli/reference` is auto-generated whenever we release a new version of `step`. To make a change to the CLI reference, you'll have to make the edit in [smallstep/cli](https://github.com/smallstep/cli) and make a PR over there. The reference docs are embedded in the source files under the `command` folder in that repo.
 
+## Removing, renaming, or moving a page
+
+Other sites, search engines, and the Smallstep product link to docs URLs.
+When a pull request takes a URL away, it must also add a redirect for that URL to `redirects` in [`manifest.json`](manifest.json):
+
+```json
+"redirects": [
+  {
+    "source": "/docs/tutorials/old-page",
+    "destination": "/docs/tutorials/new-page"
+  }
+]
+```
+
+- `source` is the old URL: `/docs/` and the old path, with no trailing slash.
+- `destination` is a docs page that still exists. It can end in a `#fragment`.
+- Pages under `step-cli/reference` don't need a redirect.
+  smallstep.com sends a removed reference URL to its nearest parent page.
+- Keep a redirect until the docs serve a page at its `source` again.
+
+The `check-redirects` pull request check enforces these rules.
+To run it locally, you need Node.js 22 or later:
+
+```bash
+node .github/scripts/check-redirects.mjs
+```
+
+It compares your working tree with `origin/main`.
+If `origin` is your fork, add `--base upstream/main`.
+
 ## Practical zero trust
 
 The Practical Zero Trust articles are a bit different.
