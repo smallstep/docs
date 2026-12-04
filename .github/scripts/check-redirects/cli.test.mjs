@@ -64,6 +64,26 @@ const twoPages = {
   'bar.mdx': '# Bar\n'
 }
 
+// The lines the Actions runner would run as workflow commands: those that
+// start with :: or hold the legacy ##[ form, outside a stop-commands block.
+const commandLines = (output) => {
+  const commands = []
+  let resume = null
+  for (const line of output.split('\n').map((text) => text.trim())) {
+    if (resume) {
+      if (line === resume) resume = null
+      continue
+    }
+    const stop = line.match(/^::stop-commands::(.+)$/)
+    if (stop) {
+      resume = `::${stop[1]}::`
+      continue
+    }
+    if (line.startsWith('::') || line.includes('##[')) commands.push(line)
+  }
+  return commands
+}
+
 const run = (dir, args, env = {}) =>
   spawnSync(process.execPath, [CLI, ...args], {
     cwd: dir,
@@ -90,10 +110,44 @@ describe('check-redirects.mjs', () => {
       result.stdout,
       /^::error file=manifest\.json,title=R1::\/docs\/foo works before/m
     )
-    assert.match(
-      readFileSync(summaryFile, 'utf8'),
-      /\{ "source": "\/docs\/foo", "destination": "\/docs\/…" \}/
+    assert.ok(
+      readFileSync(summaryFile, 'utf8').includes(
+        String.raw`\{ \"source\"\: \"\/docs\/foo\"\, \"destination\"\: \"\/docs\/…\" \}`
+      )
     )
+  })
+
+  it("runs none of the change's text as a workflow command in GitHub Actions", () => {
+    const dir = repo({
+      'manifest.json': manifest(
+        '/foo ##[error]legacy\n::error::forged.mdx',
+        '/bar.mdx'
+      ),
+      'bar.mdx': '# Bar\n'
+    })
+    git(dir, 'switch', '--quiet', '--create', 'feature')
+    commit(dir, { 'manifest.json': manifest('/bar.mdx') })
+
+    const result = run(dir, ['--base', 'main', '--head', 'feature'], {
+      GITHUB_ACTIONS: 'true'
+    })
+
+    assert.equal(result.status, 1)
+    const commands = commandLines(result.stdout)
+    assert.equal(commands.length, 1)
+    assert.match(commands[0], /^::error file=manifest\.json,title=R1::/)
+  })
+
+  it("keeps git's error text inert in GitHub Actions", () => {
+    const dir = repo(twoPages)
+
+    const result = run(dir, ['--base', '##[error]forged'], {
+      GITHUB_ACTIONS: 'true'
+    })
+
+    assert.equal(result.status, 2)
+    assert.match(result.stderr, /forged/)
+    assert.deepEqual(commandLines(result.stderr), [])
   })
 
   it('passes a branch that keeps every page', () => {
