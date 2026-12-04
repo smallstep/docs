@@ -438,7 +438,7 @@ describe('checkRedirects: manifest integrity', () => {
 
     assert.deepEqual(outcome(violations), ['R7 error'])
     assert.match(violations[0].message, /\/new\.mdx/)
-    assert.equal(violations[0].line, lineOf(head, '"/new.mdx"'))
+    assert.equal(violations[0].line, lineOf(head, '"path": "/new.mdx"'))
   })
 
   it('R7: warns about a file that is already missing on the base', () => {
@@ -463,6 +463,6 @@ describe('checkRedirects: manifest integrity', () => {
     assert.deepEqual(outcome(violations), ['R8 error'])
     assert.match(violations[0].message, /\/foo\.mdx.*\/foo\/README\.mdx/)
     assert.match(violations[0].message, /\/docs\/foo\b/)
-    assert.equal(violations[0].line, lineOf(head, '"/foo/README.mdx"'))
+    assert.equal(violations[0].line, lineOf(head, '"path": "/foo/README.mdx"'))
   })
 })

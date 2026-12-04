@@ -139,8 +139,41 @@ function readSite(manifest, revision) {
   return {
     pages,
     working: new Set([...pages.keys(), ...redirects.sources]),
-    findings: redirects.findings
+    findings: [
+      ...redirects.findings,
+      ...pageFindings(pages, revision.paths, lines)
+    ]
   }
+}
+
+// R7–R8.
+function pageFindings(pages, files, lines) {
+  const findings = []
+  for (const [url, paths] of pages) {
+    for (const path of new Set(paths)) {
+      if (!files.has(path.slice(1))) {
+        findings.push(
+          manifestFinding(
+            'R7',
+            `R7 ${path}`,
+            lines.path(path),
+            `manifest.json lists ${path}, but the file doesn't exist.`
+          )
+        )
+      }
+    }
+    if (paths.length > 1) {
+      findings.push(
+        manifestFinding(
+          'R8',
+          `R8 ${url}`,
+          lines.path(paths[1]),
+          `Several manifest paths map to ${url}: ${paths.join(', ')}. Keep one.`
+        )
+      )
+    }
+  }
+  return findings
 }
 
 // R2–R6. A source works only when its entry passes R2–R4.
@@ -272,6 +305,10 @@ function lineFinder(text) {
   const redirectsKey = () => find((line) => /"redirects"\s*:/.test(line))
   return {
     redirectsKey,
+    path: (path) =>
+      find(
+        (line) => /"path"\s*:/.test(line) && line.includes(JSON.stringify(path))
+      ),
     source: (source) =>
       find(
         (line) =>
