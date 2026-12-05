@@ -1,0 +1,101 @@
+---
+updated_at: December 01, 2026
+title: Entra ID UID GID Sync Guide
+description: Synchronize Unix user and group IDs with Microsoft Entra ID for SSH access. Maintain consistent identity across SSH infrastructure for unified management.
+html_title: Microsoft Entra ID UID/GID Sync for SSH Access Control
+---
+
+### How to sync UIDs and GIDs from Microsoft Entra ID
+
+Smallstep can sync POSIX user and group IDs for your users from your identity provider.
+
+Entra ID users do not have UID and GID fields.
+You add them as directory extension attributes, and then map them to Smallstep in your SCIM provisioning settings.
+
+This feature does not sync POSIX group membership. Smallstep syncs only the UID and GID values.
+
+Before you start, [sync Entra ID users to Smallstep](../tutorials/sync-entra-id-users-to-smallstep.mdx) via SCIM provisioning.
+
+### Step 1. Create `uid` and `gid` directory extensions
+
+Already have UID and GID directory extensions for your users? Skip to Step 2.
+
+* Open [Graph Explorer](https://developer.microsoft.com/graph/graph-explorer) and sign in as an administrator of your tenant.
+  Consent to the `Application.ReadWrite.All` and `User.ReadWrite.All` permissions when Graph Explorer asks.
+* Choose an app registration in your tenant to own the extensions.
+  You can use the app registration that comes with your Smallstep enterprise application.
+  Find its **Object ID** on the app registration's **Overview** page.
+  Do not use the **Application (client) ID** here.
+* Send this request, with your Object ID in place of `{object-id}`:
+
+  ```http
+  POST https://graph.microsoft.com/v1.0/applications/{object-id}/extensionProperties
+
+  {
+    "name": "uid",
+    "dataType": "Integer",
+    "targetObjects": ["User"]
+  }
+  ```
+
+* Send the same request again, with `"name": "gid"`.
+* Each response contains the full attribute name, in the form `extension_<appId>_uid` or `extension_<appId>_gid`.
+  Save them for the next step.
+
+### Step 2. Set UID and GID values for your users
+
+* For each user, send this request, with the user's object ID or user principal name in place of `{user-id}`:
+
+  ```http
+  PATCH https://graph.microsoft.com/v1.0/users/{user-id}
+
+  {
+    "extension_<appId>_uid": 10001,
+    "extension_<appId>_gid": 10001
+  }
+  ```
+
+* To do this for many users, use the Microsoft Graph PowerShell SDK or your identity management tooling.
+
+Do not use UIDs or GIDs that are already in use on your hosts, such as those of system and service accounts.
+Many teams start user IDs at 10000 or higher.
+
+### Step 3. Add `uid` and `gid` target attributes to your Smallstep application
+
+* In Entra ID, open your Smallstep enterprise application and go to **Provisioning → Attribute mapping**.
+* Choose **Provision Microsoft Entra ID Users**.
+* Select **Show advanced options**, then **Edit attribute list for customappsso**.
+* At the bottom of the list, add these two attributes:
+
+  | Name | Type |
+  |------|------|
+  | `urn:ietf:params:scim:schemas:extension:smallstep:2.0:User:uid` | Integer |
+  | `urn:ietf:params:scim:schemas:extension:smallstep:2.0:User:gid` | Integer |
+
+* Choose **Save**.
+
+> **Use these exact attribute names.** Entra ID only sends custom attributes when a user is created if the attribute name has the form `urn:ietf:params:scim:schemas:extension:<name>:2.0:User:<attribute>`.
+> If you use the `urn:scim:smallstep:ssh:schema` namespace from the [Okta instructions](./okta-gid-uid.mdx), new users sync to Smallstep without a UID or GID.
+
+### Step 4. Map the attributes
+
+* Return to the **Attribute Mapping** page and choose **Add New Mapping**.
+  * **Mapping type:** Direct
+  * **Source attribute:** `uid (extension_<appId>_uid)`
+  * **Target attribute:** `urn:ietf:params:scim:schemas:extension:smallstep:2.0:User:uid`
+  * **Apply this mapping:** Always
+* Choose **OK**.
+* Do the same for `gid`.
+* Choose **Save**.
+
+If the extensions are not in the **Source attribute** list, close the provisioning page and open it again.
+Entra ID finds new directory extensions when you open the page.
+
+### Step 5. Verify syncing with Smallstep before going into production
+
+* To test one user, use **Provision on demand** in your Smallstep enterprise application.
+* To send all users again, choose **Restart provisioning** in the **Provisioning** panel.
+  Entra ID only sends users that it considers changed, so users that synced before you added the mappings do not get a UID or GID until you restart provisioning.
+* In the Smallstep console, go to **Users** and verify that users have their UID and GID values.
+
+Questions? Send an email to [support@smallstep.com](mailto:support@smallstep.com).

@@ -243,6 +243,10 @@
               "path": "/ssh/okta-gid-uid.mdx"
             },
             {
+              "title": "Entra ID UID GID Sync Guide",
+              "path": "/ssh/entra-id-gid-uid.mdx"
+            },
+            {
               "hideFromSidebar": true,
               "title": "Step by Step Guide",
               "path": "/ssh/hosts-step-by-step.mdx"
