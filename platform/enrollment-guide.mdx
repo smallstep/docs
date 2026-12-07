@@ -83,8 +83,12 @@ You can import devices from any source into Smallstep using our API.
 
 Use this when your devices are inventoried in a system that Smallstep can't sync from.
 
-Devices added via API are automatically approved.
-but they will not be marked as high-assurance
+Your team's device enrollment policy
+controls whether Smallstep automatically approves devices you add via API.
+To check it, go to Team Settings and find the Device enrollment section.
+If "Require approval before API enrolled devices can access protected resources" is on,
+you approve each new device yourself.
+Either way, a device is not marked as high-assurance
 until Smallstep receives an attestation from the device.
 
 You'll need [an API token](https://smallstep.com/app/?next=/settings/api/tokens/add) with all “device” scopes (put-device, patch-device, etc.).
@@ -93,9 +97,6 @@ Use the [Add Device](https://gateway.smallstep.com/v2026-05-01/operations/PostDe
 - For Apple devices, the `permanentIdentifier` must be the device's 9-character serial number.
 - For TPM 2.0 devices, the `permanentIdentifier` must be the TPM Endorsement Key URI, in the format `urn:ek:sha256:ul3sYf6uQ6jVEXAMPLEXoAuHI10U8gTvEJ6bMj95LXI=`. (You can retrieve the EK URI by running `step agent tpm --fingerprint` on the device.)
 - To create and assign a user to a device, fill in the `user` fields.
-
-Once added,
-the devices will be automatically approved.
 
 You can see the device using the [List Devices](https://gateway.smallstep.com/v2026-05-01/operations/ListDevices) endpoint:
 
