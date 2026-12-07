@@ -192,8 +192,11 @@ and renews hardware-bound SSH certificates that carry each user's GitHub usernam
 
 A successful request returns the new configuration with its `id`.
 SSH credentials don't appear on the **Credentials** page in the dashboard.
-To confirm it worked, wait a few minutes and run `ssh-add -l` on a matching device
-(see [Verify SSH authentication](#verify-ssh-authentication)).
+To confirm it worked, wait a few minutes,
+then run `ssh-add -l` on a matching device with `SSH_AUTH_SOCK` set to the Smallstep Agent's socket.
+Without it, `ssh-add` talks to your default SSH agent instead.
+See [Step 3: Configure clients](#step-3-configure-clients) for the socket path,
+and [Verify SSH authentication](#verify-ssh-authentication).
 
 # Step 2: Configure the enforcement point
 
