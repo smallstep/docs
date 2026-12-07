@@ -857,8 +857,8 @@ Remove the colons from the fingerprint values before using them.
 	<MSM>
 		<security>
 			<authEncryption>
-				<authentication>WPA3ENT192</authentication>
-				<encryption>GCMP256</encryption>
+				<authentication>WPA3ENT</authentication>
+				<encryption>AES</encryption>
 				<useOneX>true</useOneX>
 				<FIPSMode xmlns="http://www.microsoft.com/networking/WLAN/profile/v2">false</FIPSMode>
 			</authEncryption>
@@ -916,7 +916,10 @@ Remove the colons from the fingerprint values before using them.
   <div>
     The <code>IssuerHash</code> value is the SHA-1 fingerprint of the <strong>intermediate (issuing) CA</strong> for your client credential,
     and <code>TrustedRootCA</code> is the SHA-1 fingerprint of your RADIUS server CA.
-    The <code>authentication</code> and <code>encryption</code> values must match your network gear—use <code>WPA2</code>/<code>AES</code> for WPA2-Enterprise networks.
+    The <code>authentication</code> and <code>encryption</code> values must match the security mode your SSID broadcasts.
+    This example uses <code>WPA3ENT</code>/<code>AES</code> for WPA3-Enterprise.
+    Use <code>WPA2</code>/<code>AES</code> for WPA2-Enterprise, and use <code>WPA3ENT192</code>/<code>GCMP256</code> only when the SSID uses WPA3-Enterprise 192-bit mode.
+    If the values don't match the SSID, Windows reports the network as unavailable and never starts 802.1X authentication.
     The <code>authMode</code> element must match the certificate store where the credential is placed:
     on Windows, the agent stores credentials with <code>HARDWARE_ATTESTED</code> key protection in the computer certificate store (use <code>machine</code>, as in this guide's example),
     and credentials with all other protection levels in the user certificate store (use <code>user</code>).
