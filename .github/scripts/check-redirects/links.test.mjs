@@ -117,6 +117,17 @@ describe('docsLinks', () => {
     assert.deepEqual(links('ssh/README.mdx', text), ['5 /docs/step-ca'])
   })
 
+  it('skips a fence in a file with CRLF line endings', () => {
+    const text = [
+      '```bash',
+      'curl https://smallstep.com/docs/inside-a-fence',
+      '```',
+      'Read [the guide](https://smallstep.com/docs/step-ca).'
+    ].join('\r\n')
+
+    assert.deepEqual(links('ssh/README.mdx', text), ['4 /docs/step-ca'])
+  })
+
   it('reads each link once when the text repeats the URL', () => {
     assert.deepEqual(
       links(
