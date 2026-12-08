@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// Fails a docs change that makes a docs URL stop working without a redirect.
-// Usage: node .github/scripts/check-redirects.mjs [--base <rev>] [--head <rev>]
-// --base defaults to upstream/main when that ref exists, else origin/main, and
+// Fails a docs change that makes a docs URL stop working without a redirect,
+// or that adds a malformed redirect or manifest path. --base defaults to upstream/main when that ref exists, else origin/main, and
 // --head to the working tree. The check compares the head with the merge base
 // of the two.
 
@@ -22,15 +21,16 @@ import { checkRedirects } from './check-redirects/rules.mjs'
 const USAGE =
   'Usage: node .github/scripts/check-redirects.mjs [--base <rev>] [--head <rev>]'
 
-// The file list of a revision in one read.
+// Room for a revision's file list and manifest.json.
 const MAX_BUFFER = 512 * 1024 * 1024
 
 /**
- * Runs the check and reports it. Exits 1 on any error and 2 when it can't run.
+ * Runs the check and reports it.
  *
  * @param {string[]} argv - Arguments after the script name
  * @param {NodeJS.ProcessEnv} [env]
- * @returns {number} The exit code
+ * @returns {number} 1 when a violation is an error, 2 when the check can't
+ *   run, and 0 otherwise
  */
 export function main(argv, env = process.env) {
   // Output quotes text from the change. On a runner, every line is an escaped
@@ -75,7 +75,7 @@ export function main(argv, env = process.env) {
 }
 
 /**
- * Reads the base and head from git and checks them.
+ * Checks the head against the merge base of the base and the head.
  *
  * @param {{ cwd: string, base?: string, head?: string }} options - Git
  *   revisions. Without a base, upstream/main or origin/main is the base.

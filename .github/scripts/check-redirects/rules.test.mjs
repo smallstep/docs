@@ -73,7 +73,6 @@ describe('readManifest', () => {
     })
   }
 
-  // The site walks these and never matches them, so missing-file reports them.
   for (const path of ['foo.mdx', '/foo.md', 'https://smallstep.com/blog']) {
     it(`accepts a path the site can walk but not serve: ${path}`, () => {
       const { manifest, problem } = readManifest(

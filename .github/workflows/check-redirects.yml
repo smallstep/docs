@@ -1,9 +1,7 @@
 name: Check redirects
 
-# A required check: a removed docs URL needs a redirect in manifest.json, and
-# redirects must be well formed. There is no paths filter, because a required
-# check skipped by one never reports. `edited` runs it again when the base
-# branch changes.
+# There is no paths filter, because a required check skipped by one never
+# reports. `edited` runs it again when the base branch changes.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]

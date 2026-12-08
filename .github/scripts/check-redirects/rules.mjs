@@ -16,8 +16,6 @@
 
 const REFERENCE_ROOT = '/docs/step-cli/reference'
 
-// Authors read titles in annotations and the summary. Code, tests and
-// comparison keys use the ids.
 const TITLES = Object.freeze({
   'unreadable-manifest': "manifest.json can't be read",
   'unreadable-base-manifest': "The base branch's manifest.json can't be read",
@@ -171,29 +169,20 @@ function readSite(manifest, revision) {
   }
 }
 
-// missing-file and duplicate-url.
-function pageFindings(paths, pages, files, lines) {
+function pageFindings(listed, pages, files, lines) {
   const findings = []
-  for (const path of new Set(paths)) {
-    if (!isPagePath(path)) {
-      findings.push(
-        manifestFinding(
-          'missing-file',
-          path,
-          lines.path(path),
-          `manifest.json lists ${path}, which the site can't serve. A manifest path must start with / and end in .mdx.`
-        )
+  for (const path of new Set(listed)) {
+    if (isPagePath(path) && files.has(path.slice(1))) continue
+    findings.push(
+      manifestFinding(
+        'missing-file',
+        path,
+        lines.path(path),
+        isPagePath(path)
+          ? `manifest.json lists ${path}, but the file doesn't exist.`
+          : `manifest.json lists ${path}, which the site can't serve. A manifest path must start with / and end in .mdx.`
       )
-    } else if (!files.has(path.slice(1))) {
-      findings.push(
-        manifestFinding(
-          'missing-file',
-          path,
-          lines.path(path),
-          `manifest.json lists ${path}, but the file doesn't exist.`
-        )
-      )
-    }
+    )
   }
   for (const [url, paths] of pages) {
     if (paths.length > 1) {
@@ -212,7 +201,7 @@ function pageFindings(paths, pages, files, lines) {
   return findings
 }
 
-// Redirect entries. A source works only when its entry passes redirect-entry,
+// A source works only when its entry passes redirect-entry,
 // redirect-source and redirect-destination.
 function readRedirects(manifest, pages, lines) {
   const findings = []
@@ -361,8 +350,8 @@ function lineFinder(text) {
   }
 }
 
-// smallstep.com sends a dead reference URL to its nearest parent page, which
-// exists only while the reference root is a page.
+// smallstep.com sends a dead reference URL to its nearest parent page. Only
+// the reference root guarantees that there is one.
 function removedUrlViolations(baseSite, headSite) {
   const referenceFallback = headSite.pages.has(REFERENCE_ROOT)
   return [...baseSite.working]
@@ -396,8 +385,8 @@ function pageUrls(paths) {
   return urls
 }
 
-// smallstep.com walks routes without checking them, so a manifest in any other
-// shape takes down every docs page.
+// The shape smallstep.com needs to walk the routes. Every other manifest
+// problem is a finding, so it doesn't stop the other rules.
 function shapeProblem(manifest) {
   if (!isObject(manifest)) {
     return 'the top level of manifest.json must be an object'

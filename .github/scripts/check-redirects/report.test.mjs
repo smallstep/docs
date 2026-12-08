@@ -34,7 +34,6 @@ const oldWarning = violation({
   message: "manifest.json lists /old.mdx, but the file doesn't exist."
 })
 
-// The summary escapes every ASCII punctuation mark, as CommonMark allows.
 const escaped = (text) => text.replace(/[!-/:-@[-`{-~]/g, '\\$&')
 
 describe('annotations', () => {

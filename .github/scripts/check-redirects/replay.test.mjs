@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url'
 
 import { runCheck } from '../check-redirects.mjs'
 
-// Real changes from this repo's history, so the expectations are facts.
 const HERE = dirname(fileURLToPath(import.meta.url))
 
 const inClone = (rev) => {

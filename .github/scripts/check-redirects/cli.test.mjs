@@ -65,7 +65,6 @@ const twoPages = {
   'bar.mdx': '# Bar\n'
 }
 
-// On a runner, the check prints only workflow commands, one per line.
 const runnerLines = (result) => {
   assert.equal(result.stderr, '')
   const lines = result.stdout.split('\n').filter(Boolean)
@@ -191,8 +190,6 @@ describe('check-redirects.mjs', () => {
   })
 
   describe('without --base', () => {
-    // main removes foo, and the working tree matches main. origin/main is a
-    // fork that still has foo.
     const forkLayout = () => {
       const dir = repo(twoPages)
       const stale = git(dir, 'rev-parse', 'HEAD').trim()
