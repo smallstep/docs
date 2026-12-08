@@ -299,7 +299,12 @@ describe('checkRedirects: redirect entries', () => {
       ['/docs/cli/:slug*', 'pattern syntax'],
       ['/docs/old(1)', 'a parenthesis'],
       ['docs/old', 'no leading slash'],
-      ['/blog/old', 'a path outside /docs']
+      ['/blog/old', 'a path outside /docs'],
+      ['/docs/./old', 'a . segment'],
+      ['/docs/old/..', 'a .. segment'],
+      ['/docs/日本', 'a non-ASCII character'],
+      ['/docs/old page', 'a space'],
+      ['/docs/old%20page', 'a percent sign']
     ]
 
     for (const [source, problem] of sources) {
@@ -334,7 +339,11 @@ describe('checkRedirects: redirect entries', () => {
       ['https://smallstep.com/docs/new', 'a full URL'],
       ['/blog/new', 'a path outside /docs'],
       ['/docs/missing', 'a URL that is not a page'],
-      ['/docs/missing#install', 'a URL that is not a page, with a fragment']
+      ['/docs/missing#install', 'a URL that is not a page, with a fragment'],
+      ['/docs/../new', 'a .. segment'],
+      ['/docs/./new', 'a . segment'],
+      ['/docs/new#日本', 'a non-ASCII fragment'],
+      ['/docs/new#', 'an empty fragment']
     ]
 
     for (const [destination, problem] of destinations) {
@@ -345,6 +354,17 @@ describe('checkRedirects: redirect entries', () => {
         )
       })
     }
+  })
+
+  it('names the characters a source and a destination may use', () => {
+    const allowed = '"A-Z", "a-z", "0-9", ".", "_", "~" and "-"'
+    const [source, destination] = check([
+      { source: '/docs/日本', destination: '/docs/new' },
+      { source: '/docs/old', destination: '/docs/new#日本' }
+    ])
+
+    assert.ok(source.message.includes(allowed), source.message)
+    assert.ok(destination.message.includes(allowed), destination.message)
   })
 
   it('source-is-page: fails a source that is also a page', () => {
