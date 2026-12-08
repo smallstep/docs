@@ -117,6 +117,19 @@ describe('docsLinks', () => {
     assert.deepEqual(links('ssh/README.mdx', text), ['5 /docs/step-ca'])
   })
 
+  it('keeps a fence open past a shorter fence', () => {
+    const text = [
+      '````md',
+      '```',
+      'curl https://smallstep.com/docs/inside-a-fence',
+      '```',
+      '````',
+      'Read [the guide](https://smallstep.com/docs/step-ca).'
+    ].join('\n')
+
+    assert.deepEqual(links('ssh/README.mdx', text), ['6 /docs/step-ca'])
+  })
+
   it('skips a fence in a file with CRLF line endings', () => {
     const text = [
       '```bash',
@@ -137,6 +150,45 @@ describe('docsLinks', () => {
       ['1 /docs/ssh']
     )
   })
+
+  // What smallstep.com's remark-relative-links.js renders for each target,
+  // with rootPath set to the file's manifest path. The first targets come from
+  // its remark-relative-links.test.js.
+  const rendered = [
+  ['design-document.mdx', './file.mdx', '/docs/file/'],
+  ['design-document.mdx', './provisioners.mdx#cloud-provisioners', '/docs/provisioners/#cloud-provisioners'],
+  ['design-document.mdx', '../README.md', '/'],
+  ['design-document.mdx', '../../parent/child.mdx', '/docs/parent/child/'],
+  ['step-ca/provisioners.mdx', './file.mdx', '/docs/step-ca/file/'],
+  ['step-ca/provisioners.mdx', './provisioners.mdx#cloud-provisioners', '/docs/step-ca/provisioners/#cloud-provisioners'],
+  ['step-ca/provisioners.mdx', '../README.md', '/docs/'],
+  ['step-ca/provisioners.mdx', '../../parent/child.mdx', '/parent/child/'],
+  ['step-ca/README.mdx', './file.mdx', '/docs/step-ca/file/'],
+  ['step-ca/README.mdx', './provisioners.mdx#cloud-provisioners', '/docs/step-ca/provisioners/#cloud-provisioners'],
+  ['step-ca/README.mdx', '../README.md', '/docs/'],
+  ['step-ca/README.mdx', '../../parent/child.mdx', '/parent/child/'],
+  ['step-cli/reference/ca/README.mdx', './file.mdx', '/docs/step-cli/reference/ca/file/'],
+  ['step-cli/reference/ca/README.mdx', './provisioners.mdx#cloud-provisioners', '/docs/step-cli/reference/ca/provisioners/#cloud-provisioners'],
+  ['step-cli/reference/ca/README.mdx', '../README.md', '/docs/step-cli/reference/'],
+  ['step-cli/reference/ca/README.mdx', '../../parent/child.mdx', '/docs/step-cli/parent/child/'],
+  ['step-ca/provisioners.mdx', '../../../parent/child.mdx', '/docs/parent/child/'],
+  ['step-cli/reference/ca/README.mdx', '../../../../step-ca.mdx', '/step-ca/'],
+  ['step-cli/reference/ca/README.mdx', '../../../../../step-ca.mdx', '/docs/step-ca/'],
+  ['step-ca/provisioners.mdx', 'templates.md#syntax', '/docs/step-ca/templates/#syntax'],
+  ['step-ca/provisioners.mdx', '/docs/step-ca/README.mdx', '/docs/step-ca/'],
+  ['step-ca/provisioners.mdx', '/step-ca/templates.mdx', '/step-ca/templates/']
+  ]
+
+  for (const [file, target, url] of rendered) {
+    it(`resolves ${target} in ${file} to what the site renders, ${url}`, () => {
+      const docsUrl = url.replace(/#.*$/, '').replace(/\/$/, '')
+
+      assert.deepEqual(
+        docsLinks(file, `[link](${target})`).map((link) => link.url),
+        docsUrl === '/docs' || docsUrl.startsWith('/docs/') ? [docsUrl] : []
+      )
+    })
+  }
 
   it('stays fast on hostile input', () => {
     const hostile = [
