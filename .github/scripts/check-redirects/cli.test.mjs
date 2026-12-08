@@ -189,6 +189,38 @@ describe('check-redirects.mjs', () => {
     assert.match(result.stdout, /\/docs\/foo/)
   })
 
+  describe('without --base', () => {
+    // main removes foo, and the working tree matches main. origin/main is a
+    // fork that still has foo.
+    const forkLayout = () => {
+      const dir = repo(twoPages)
+      const stale = git(dir, 'rev-parse', 'HEAD').trim()
+      commit(dir, { 'manifest.json': manifest('/bar.mdx'), 'foo.mdx': null })
+      git(dir, 'update-ref', 'refs/remotes/origin/main', stale)
+      git(dir, 'update-ref', 'refs/remotes/upstream/main', 'HEAD')
+      return dir
+    }
+
+    it('compares with upstream/main when that ref exists', () => {
+      const dir = forkLayout()
+
+      const result = run(dir, [])
+
+      assert.equal(result.status, 0)
+      assert.match(result.stdout, /0 errors/)
+    })
+
+    it('compares with origin/main when there is no upstream/main', () => {
+      const dir = forkLayout()
+      git(dir, 'update-ref', '-d', 'refs/remotes/upstream/main')
+
+      const result = run(dir, [])
+
+      assert.equal(result.status, 1)
+      assert.match(result.stdout, /\[removed-url\]: \/docs\/foo/)
+    })
+  })
+
   it('compares a branch that is behind main with their merge base', () => {
     const dir = repo(twoPages)
     git(dir, 'switch', '--quiet', '--create', 'feature')
