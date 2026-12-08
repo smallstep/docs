@@ -203,6 +203,20 @@ $ TOKEN=$(step ca token --provisioner jwk-provisioner --revoke $SERIAL)
 $ step ca revoke --token $TOKEN $SERIAL
 ```
 
+#### How fast a revocation takes effect
+
+Smallstep records a revocation immediately. The time until a system refuses the certificate depends on the method that the system uses to check it.
+
+**OCSP.** Revocations are reflected almost immediately by the OCSP responder. However, each OCSP response has a `Next Update` time that is 24 hours after the response. A system that caches OCSP responses may continue to accept a revoked certificate until that time, unless you clear its cache.
+
+**CRL.** Smallstep generates CRLs each day at 00:00 UTC. A revocation is not in the CRL until the subsequent run is complete. Each CRL has a `Next Update` time that is 24 hours after it is generated. A system that uses the CRL may continue to accept a revoked certificate for up to 24 hours, and for longer if it caches the CRL.
+
+If a revocation must take effect quickly:
+
+- Use OCSP on the system that checks the certificate.
+- Configure an OCSP response caching policy that works for you.
+- Use short-lived certificates. A certificate's lifetime is the upper limit for revocation delays.
+
 ## Observability & alerting
 
 Certificate Manager is designed to support large, rapidly evolving
