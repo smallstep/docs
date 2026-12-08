@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Fails a docs change that makes a docs URL stop working without a redirect,
-// or that adds a malformed redirect or manifest path. --base defaults to upstream/main when that ref exists, else origin/main, and
-// --head to the working tree. The check compares the head with the merge base
-// of the two.
+// or that adds a malformed redirect or manifest path. --base defaults to
+// upstream/main when that ref exists, else origin/main, and --head to the
+// working tree. The check compares the head with the merge base of the two.
 
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync, realpathSync } from 'node:fs'
