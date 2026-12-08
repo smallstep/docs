@@ -4,10 +4,11 @@ import { describe, it } from 'node:test'
 import { checkRedirects, pageUrl, readManifest } from './rules.mjs'
 
 // Every manifest path has a file unless `files` says otherwise.
-const revision = (manifest, { files } = {}) => ({
+const revision = (manifest, { files, mdx = {} } = {}) => ({
   manifestText:
     typeof manifest === 'string' ? manifest : JSON.stringify(manifest, null, 2),
-  paths: new Set(files ?? routeFiles(manifest))
+  paths: new Set(files ?? [...routeFiles(manifest), ...Object.keys(mdx)]),
+  mdx: new Map(Object.entries(mdx))
 })
 
 const routeFiles = (manifest) => {

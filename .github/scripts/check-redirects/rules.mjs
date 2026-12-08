@@ -2,6 +2,7 @@
  * @typedef {object} Revision
  * @property {string | null} manifestText - manifest.json, or null when it is missing
  * @property {Set<string>} paths - every file at the revision, relative to the repo root
+ * @property {Map<string, string>} mdx - the text of every .mdx file, by path
  *
  * @typedef {object} Violation
  * @property {string} rule - the rule's id, such as removed-url
