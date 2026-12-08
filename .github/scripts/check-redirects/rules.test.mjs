@@ -553,6 +553,19 @@ describe('checkRedirects: manifest integrity', () => {
     assert.match(violations[0].message, /\/docs\/foo\b/)
     assert.equal(violations[0].line, lineOf(head, '"path": "/foo/README.mdx"'))
   })
+
+  it('duplicate-url: says when one path is listed more than once', () => {
+    const base = revision({ routes: [page('/foo.mdx')] })
+    const head = revision({ routes: [page('/foo.mdx'), page('/foo.mdx')] })
+
+    const violations = checkRedirects({ base, head })
+
+    assert.deepEqual(outcome(violations), ['duplicate-url error'])
+    assert.equal(
+      violations[0].message,
+      'manifest.json lists /foo.mdx more than once. Keep one.'
+    )
+  })
 })
 
 describe('rule titles', () => {
