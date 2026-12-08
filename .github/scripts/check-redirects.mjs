@@ -6,7 +6,6 @@
 // of the two.
 
 import { execFileSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
 import { appendFileSync, existsSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -14,8 +13,8 @@ import { parseArgs } from 'node:util'
 
 import {
   annotations,
-  inert,
   plainText,
+  runError,
   summary
 } from './check-redirects/report.mjs'
 import { checkRedirects } from './check-redirects/rules.mjs'
@@ -34,10 +33,14 @@ const MAX_BUFFER = 512 * 1024 * 1024
  * @returns {number} The exit code
  */
 export function main(argv, env = process.env) {
-  // Output quotes text from the change. On a runner, only the annotations may
-  // be read as workflow commands.
-  const shown = (text) =>
-    env.GITHUB_ACTIONS === 'true' ? inert(text, randomUUID()) : text
+  // Output quotes text from the change. On a runner, every line is an escaped
+  // workflow command, so that text can't start a command of its own.
+  const onRunner = env.GITHUB_ACTIONS === 'true'
+  const cannotRun = (message) => {
+    if (onRunner) console.log(runError(message))
+    else console.error(message)
+    return 2
+  }
 
   let options
   try {
@@ -49,8 +52,7 @@ export function main(argv, env = process.env) {
       }
     }).values
   } catch (err) {
-    console.error(shown(`${err.message}\n${USAGE}`))
-    return 2
+    return cannotRun(`${err.message}\n${USAGE}`)
   }
 
   let violations
@@ -58,19 +60,17 @@ export function main(argv, env = process.env) {
     violations = runCheck({ cwd: process.cwd(), ...options })
   } catch (err) {
     const detail = err.stderr?.toString().trim() || err.message
-    console.error(
-      shown(`check-redirects couldn't read the revisions: ${detail}`)
-    )
-    return 2
+    return cannotRun(`check-redirects couldn't read the revisions: ${detail}`)
   }
 
-  if (env.GITHUB_ACTIONS === 'true') {
+  if (onRunner) {
     for (const line of annotations(violations)) console.log(line)
     if (env.GITHUB_STEP_SUMMARY) {
       appendFileSync(env.GITHUB_STEP_SUMMARY, summary(violations))
     }
+  } else {
+    console.log(plainText(violations))
   }
-  console.log(shown(plainText(violations)))
   return violations.some(({ severity }) => severity === 'error') ? 1 : 0
 }
 

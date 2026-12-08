@@ -47,7 +47,7 @@ export function summary(violations) {
 }
 
 /**
- * The counts and one line per violation, for a terminal or the job log.
+ * The counts and one line per violation, for a terminal.
  *
  * @param {import('./rules.mjs').Violation[]} violations
  * @returns {string}
@@ -63,16 +63,12 @@ export function plainText(violations) {
 }
 
 /**
- * Wraps text in a stop-commands block, so the Actions runner reads none of its
- * lines as a workflow command, not even one that starts with :: or holds ##[.
+ * The workflow command for a run that couldn't check anything.
  *
- * @param {string} text
- * @param {string} token - Unguessable, so the text can't end the block itself
+ * @param {string} message
  * @returns {string}
  */
-export function inert(text, token) {
-  return `::stop-commands::${token}\n${text}\n::${token}::`
-}
+export const runError = (message) => `::error::${escapeData(message)}`
 
 function grouped(violations) {
   return {
