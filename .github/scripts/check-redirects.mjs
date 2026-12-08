@@ -55,20 +55,22 @@ export function main(argv, env = process.env) {
     return cannotRun(`${err.message}\n${USAGE}`)
   }
 
-  let violations
+  let check
   try {
-    violations = runCheck({ cwd: process.cwd(), ...options })
+    check = runCheck({ cwd: process.cwd(), ...options })
   } catch (err) {
     const detail = err.stderr?.toString().trim() || err.message
     return cannotRun(`check-redirects couldn't read the revisions: ${detail}`)
   }
 
+  const { base, mergeBase, violations } = check
   if (onRunner) {
     for (const line of annotations(violations)) console.log(line)
     if (env.GITHUB_STEP_SUMMARY) {
       appendFileSync(env.GITHUB_STEP_SUMMARY, summary(violations))
     }
   } else {
+    console.log(`Base: ${base} (merge base ${mergeBase})`)
     console.log(plainText(violations))
   }
   return violations.some(({ severity }) => severity === 'error') ? 1 : 0
@@ -80,20 +82,24 @@ export function main(argv, env = process.env) {
  * @param {{ cwd: string, base?: string, head?: string }} options - Git
  *   revisions. Without a base, upstream/main or origin/main is the base.
  *   Without a head, the working tree is the head.
- * @returns {import('./check-redirects/rules.mjs').Violation[]}
+ * @returns {{
+ *   base: string,
+ *   mergeBase: string,
+ *   violations: import('./check-redirects/rules.mjs').Violation[]
+ * }}
  */
 export function runCheck({ cwd, base, head }) {
   const root = git(cwd, 'rev-parse', '--show-toplevel').trim()
-  const mergeBase = git(
-    root,
-    'merge-base',
-    base ?? defaultBase(root),
-    head ?? 'HEAD'
-  ).trim()
-  return checkRedirects({
-    base: readCommit(root, mergeBase),
-    head: head ? readCommit(root, head) : readWorkingTree(root)
-  })
+  const baseRef = base ?? defaultBase(root)
+  const mergeBase = git(root, 'merge-base', baseRef, head ?? 'HEAD').trim()
+  return {
+    base: baseRef,
+    mergeBase,
+    violations: checkRedirects({
+      base: readCommit(root, mergeBase),
+      head: head ? readCommit(root, head) : readWorkingTree(root)
+    })
+  }
 }
 
 /**

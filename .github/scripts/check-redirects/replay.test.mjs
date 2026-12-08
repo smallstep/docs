@@ -29,7 +29,7 @@ const replay = (t, base, head) => {
     t.skip(reason)
     return null
   }
-  return runCheck({ cwd: HERE, base, head })
+  return runCheck({ cwd: HERE, base, head }).violations
 }
 
 const errorKeys = (violations) =>
