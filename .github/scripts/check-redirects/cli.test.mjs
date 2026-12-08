@@ -305,6 +305,34 @@ describe('check-redirects.mjs', () => {
     }
   )
 
+  describe('with a submodule named sub.mdx', () => {
+    const withSubmodule = () => {
+      const dir = repo(twoPages)
+      git(dir, 'switch', '--quiet', '--create', 'feature')
+      const sha = git(dir, 'rev-parse', 'HEAD').trim()
+      git(dir, 'update-index', '--add', '--cacheinfo', `160000,${sha},sub.mdx`)
+      git(dir, 'commit', '--quiet', '--message', 'add a submodule')
+      return dir
+    }
+
+    it('passes a commit that adds it', () => {
+      const result = run(withSubmodule(), ['--base', 'main', '--head', 'feature'])
+
+      assert.equal(result.stderr, '')
+      assert.equal(result.status, 0)
+    })
+
+    it('passes a working tree that has it checked out', () => {
+      const dir = withSubmodule()
+      mkdirSync(join(dir, 'sub.mdx'))
+
+      const result = run(dir, ['--base', 'main'])
+
+      assert.equal(result.stderr, '')
+      assert.equal(result.status, 0)
+    })
+  })
+
   it('exits 2 when a revision does not exist', () => {
     const dir = repo(twoPages)
 
