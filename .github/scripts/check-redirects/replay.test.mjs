@@ -21,10 +21,13 @@ const inClone = (rev) => {
   }
 }
 
-// A shallow clone lacks the old commits, so the replay skips there.
+// A shallow clone lacks the old commits. The replay skips there, except in
+// CI, where a skip would hide a checkout that lost its full history.
 const replay = (t, base, head) => {
   if (!inClone(base) || !inClone(head)) {
-    t.skip(`${base} or ${head} isn't in this clone; fetch full history`)
+    const reason = `${base} or ${head} isn't in this clone; fetch full history`
+    if (process.env.CI) assert.fail(reason)
+    t.skip(reason)
     return null
   }
   return runCheck({ cwd: HERE, base, head })
