@@ -168,6 +168,9 @@ function isAsset(path) {
 // How smallstep.com's remark-relative-links.js rewrites a Markdown link, quirks
 // included, so the check sees the URL the site renders.
 function renderedMarkdownUrl(file, target) {
+  // The site leaves alone any target that starts with http, even a relative
+  // one such as http-challenge.mdx.
+  if (target.startsWith('http')) return target
   let rootPath = `/${file}`
   let url = target
   if (!url.startsWith('#'))
