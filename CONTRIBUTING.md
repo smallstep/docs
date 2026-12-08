@@ -53,6 +53,7 @@ When a pull request takes a URL away, it must also add a redirect for that URL t
 - If the page has no successor, redirect to the closest related page.
   If there's none, use the nearest parent page, such as `/docs/tutorials` for a tutorial, and otherwise `/docs`.
   Never pick an unrelated page to make the check pass.
+- Update links to the old URL in the same pull request.
 - Pages under `step-cli/reference` don't need a redirect while the reference root, `/docs/step-cli/reference`, is still a page.
   smallstep.com sends a removed reference URL to its nearest parent page.
   If you remove or redirect the reference root, every removed reference page needs a redirect.
