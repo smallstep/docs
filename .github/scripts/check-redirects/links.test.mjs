@@ -64,6 +64,16 @@ describe('docsLinks', () => {
     assert.deepEqual(ssh, ['1 /docs/step-ca', '1 /docs/mtls'])
   })
 
+  it('skips a JSX href that is not a URL or leads to another host', () => {
+    const text = [
+      String.raw`<a href="\\[x">x</a>`,
+      String.raw`<a href="\\example.com/docs/x">y</a>`,
+      '<a href="/docs/ssh">ssh</a>'
+    ].join('\n')
+
+    assert.deepEqual(links('ssh/README.mdx', text), ['3 /docs/ssh'])
+  })
+
   it('reads reference definitions but not footnotes', () => {
     const text = [
       '[ca]: https://smallstep.com/docs/step-ca',
