@@ -123,11 +123,14 @@ function targets(line) {
 
 function docsUrl(file, target, kind) {
   if (target.startsWith('#') || target.startsWith('//')) return null
-  if (/^[a-z][a-z\d+.-]*:/i.test(target)) {
-    if (target !== SITE && !target.startsWith(`${SITE}/`)) return null
-    target = target.slice(SITE.length) || '/'
-    kind = 'absolute'
-  }
+  // The site rewrites a Markdown target with another scheme, such as
+  // chrome://policy or HTTPS://, into a /docs path. The check skips it.
+  if (
+    kind === 'markdown' &&
+    /^[a-z][a-z\d+.-]*:/i.test(target) &&
+    !target.startsWith('http')
+  )
+    return null
 
   // The site rewrites only Markdown links. The browser resolves every href
   // from the page URL.
