@@ -4,8 +4,8 @@ import { describe, it } from 'node:test'
 import { annotations, inert, plainText, summary } from './report.mjs'
 
 const violation = (overrides) => ({
-  rule: 'R1',
-  key: 'R1 /docs/foo',
+  rule: 'removed-url',
+  key: 'removed-url /docs/foo',
   severity: 'error',
   introduced: true,
   file: 'manifest.json',
@@ -15,16 +15,16 @@ const violation = (overrides) => ({
 
 const removedPage = violation()
 const newWarning = violation({
-  rule: 'R9b',
-  key: 'R9b a.mdx /docs/gone',
+  rule: 'link-to-non-page',
+  key: 'link-to-non-page a.mdx /docs/gone',
   severity: 'warning',
   file: 'a.mdx',
   line: 3,
   message: 'a.mdx links to /docs/gone, which is not a page.'
 })
 const oldWarning = violation({
-  rule: 'R9b',
-  key: 'R9b b.mdx /docs/old',
+  rule: 'link-to-non-page',
+  key: 'link-to-non-page b.mdx /docs/old',
   severity: 'warning',
   introduced: false,
   file: 'b.mdx',
@@ -35,8 +35,8 @@ const oldWarning = violation({
 describe('annotations', () => {
   it('writes a workflow command per violation', () => {
     assert.deepEqual(annotations([removedPage, newWarning]), [
-      '::error file=manifest.json,title=R1::/docs/foo works before this change but not after it.',
-      '::warning file=a.mdx,line=3,title=R9b::a.mdx links to /docs/gone, which is not a page.'
+      '::error file=manifest.json,title=removed-url::/docs/foo works before this change but not after it.',
+      '::warning file=a.mdx,line=3,title=link-to-non-page::a.mdx links to /docs/gone, which is not a page.'
     ])
   })
 
@@ -44,8 +44,8 @@ describe('annotations', () => {
     const lines = annotations([oldWarning, newWarning, removedPage])
 
     assert.deepEqual(
-      lines.map((line) => line.match(/title=(\w+)/)[1]),
-      ['R1', 'R9b', 'R9b']
+      lines.map((line) => line.match(/title=([^:]+)::/)[1]),
+      ['removed-url', 'link-to-non-page', 'link-to-non-page']
     )
     assert.match(lines[1], /file=a\.mdx/)
   })
@@ -57,7 +57,7 @@ describe('annotations', () => {
 
     assert.equal(
       line,
-      '::error file=a%3Ab%2Cc.mdx,title=R1::100%25 broken%0Asecond line%0D'
+      '::error file=a%3Ab%2Cc.mdx,title=removed-url::100%25 broken%0Asecond line%0D'
     )
   })
 })
@@ -85,12 +85,12 @@ describe('summary', () => {
     const lines = markdown.split('\n')
     assert.ok(
       lines.includes(
-        String.raw`- **R9b** a\.mdx\:3 — a\.mdx links to \/docs\/gone\, which is not a page\.`
+        String.raw`- **link-to-non-page** a\.mdx\:3 — a\.mdx links to \/docs\/gone\, which is not a page\.`
       )
     )
     assert.ok(
       lines.includes(
-        String.raw`- **R1** manifest\.json — \/docs\/foo works before this change but not after it\.`
+        String.raw`- **removed-url** manifest\.json — \/docs\/foo works before this change but not after it\.`
       )
     )
   })
@@ -107,7 +107,7 @@ describe('summary', () => {
       markdown
         .split('\n')
         .includes(
-          String.raw`- **R1** odd\`name\.mdx — see \[here\]\(https\:\/\/evil\.example\) ⏎ \# Fake \<img src\=x\>`
+          String.raw`- **removed-url** odd\`name\.mdx — see \[here\]\(https\:\/\/evil\.example\) ⏎ \# Fake \<img src\=x\>`
         )
     )
   })
@@ -123,7 +123,7 @@ describe('plainText', () => {
       plainText([violation({ message: 'a\n::error::x\r\nb\u001b[31mc' })]),
       [
         'Redirect check: 1 error, 0 new warnings, 0 existing warnings',
-        'error R1 manifest.json: a ⏎ ::error::x ⏎ b\ufffd[31mc'
+        'error removed-url manifest.json: a ⏎ ::error::x ⏎ b\ufffd[31mc'
       ].join('\n')
     )
   })
@@ -133,8 +133,8 @@ describe('plainText', () => {
       plainText([newWarning, removedPage]),
       [
         'Redirect check: 1 error, 1 new warning, 0 existing warnings',
-        'error R1 manifest.json: /docs/foo works before this change but not after it.',
-        'warning R9b a.mdx:3: a.mdx links to /docs/gone, which is not a page.'
+        'error removed-url manifest.json: /docs/foo works before this change but not after it.',
+        'warning link-to-non-page a.mdx:3: a.mdx links to /docs/gone, which is not a page.'
       ].join('\n')
     )
   })

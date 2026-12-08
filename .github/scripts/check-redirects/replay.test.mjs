@@ -42,10 +42,10 @@ describe('replays of docs history', () => {
     if (!violations) return
 
     assert.deepEqual(errorKeys(violations), [
-      'R1 /docs/tutorials/apple-mdm-jamf-setup-guide',
-      'R1 /docs/tutorials/intune-mdm-setup-guide',
-      'R1 /docs/tutorials/wifi-authentication-webhooks',
-      'R1 /docs/tutorials/wifi-setup-guide'
+      'removed-url /docs/tutorials/apple-mdm-jamf-setup-guide',
+      'removed-url /docs/tutorials/intune-mdm-setup-guide',
+      'removed-url /docs/tutorials/wifi-authentication-webhooks',
+      'removed-url /docs/tutorials/wifi-setup-guide'
     ])
   })
 
@@ -70,7 +70,7 @@ describe('replays of docs history', () => {
     if (!violations) return
 
     assert.deepEqual(errorKeys(violations), [
-      'R1 /docs/tutorials/mutual-tls-aws'
+      'removed-url /docs/tutorials/mutual-tls-aws'
     ])
   })
 })

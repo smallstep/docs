@@ -100,7 +100,7 @@ describe('pageUrl', () => {
 })
 
 describe('checkRedirects', () => {
-  describe('R1', () => {
+  describe('removed-url: a docs URL that stops working', () => {
     it('fails a removed page and offers a redirect to paste', () => {
       const base = revision({ routes: [page('/foo.mdx'), page('/bar.mdx')] })
       const head = revision({ routes: [page('/bar.mdx')] })
@@ -108,7 +108,7 @@ describe('checkRedirects', () => {
       const [violation, ...others] = checkRedirects({ base, head })
 
       assert.deepEqual(others, [])
-      assert.equal(violation.rule, 'R1')
+      assert.equal(violation.rule, 'removed-url')
       assert.equal(violation.severity, 'error')
       assert.equal(violation.file, 'manifest.json')
       assert.match(violation.message, /\/docs\/foo/)
@@ -130,7 +130,7 @@ describe('checkRedirects', () => {
 
       assert.deepEqual(
         checkRedirects({ base, head }).map(({ key }) => key),
-        ['R1 /docs/foo']
+        ['removed-url /docs/foo']
       )
     })
 
@@ -176,7 +176,7 @@ describe('checkRedirects', () => {
       const violations = checkRedirects({ base, head })
 
       assert.equal(violations.length, 1)
-      assert.equal(violations[0].rule, 'R1')
+      assert.equal(violations[0].rule, 'removed-url')
       assert.match(violations[0].message, /\/docs\/step-cli\/reference /)
     })
   })
@@ -189,6 +189,7 @@ describe('checkRedirects', () => {
       const violations = checkRedirects({ base, head })
 
       assert.equal(violations.length, 1)
+      assert.equal(violations[0].rule, 'unreadable-manifest')
       assert.equal(violations[0].severity, 'error')
       assert.equal(violations[0].file, 'manifest.json')
       assert.match(violations[0].message, /isn't valid JSON/)
@@ -214,7 +215,7 @@ describe('checkRedirects', () => {
       assert.doesNotMatch(violation.message, /forged|\n/)
     })
 
-    it('skips R1 and warns when the base manifest is unreadable', () => {
+    it('skips removed-url and warns when the base manifest is unreadable', () => {
       const base = revision('{ "routes": [ }')
       const head = revision({ routes: [] })
 
@@ -224,6 +225,7 @@ describe('checkRedirects', () => {
         violations.map(({ severity }) => severity),
         ['warning']
       )
+      assert.equal(violations[0].rule, 'unreadable-base-manifest')
       assert.match(violations[0].message, /skipped/)
     })
   })
@@ -253,7 +255,7 @@ describe('checkRedirects: redirect entries', () => {
     assert.deepEqual(check(redirects), [])
   })
 
-  describe('R2', () => {
+  describe('redirect-entry: a malformed redirects list or entry', () => {
     const malformed = [
       ['redirects that are not an array', {}],
       ['an entry that is not an object', ['/docs/old']],
@@ -271,12 +273,12 @@ describe('checkRedirects: redirect entries', () => {
 
     for (const [name, redirects] of malformed) {
       it(`fails ${name}`, () => {
-        assert.deepEqual(outcome(check(redirects)), ['R2 error'])
+        assert.deepEqual(outcome(check(redirects)), ['redirect-entry error'])
       })
     }
   })
 
-  describe('R3', () => {
+  describe('redirect-source: an invalid redirect source', () => {
     const sources = [
       ['/docs', 'no segment after /docs'],
       ['/docs/old/', 'a trailing slash'],
@@ -294,7 +296,7 @@ describe('checkRedirects: redirect entries', () => {
       it(`fails a source with ${problem}: ${source}`, () => {
         assert.deepEqual(
           outcome(check([{ source, destination: '/docs/new' }])),
-          ['R3 error']
+          ['redirect-source error']
         )
       })
     }
@@ -313,7 +315,7 @@ describe('checkRedirects: redirect entries', () => {
     })
   })
 
-  describe('R4', () => {
+  describe('redirect-destination: an invalid redirect destination', () => {
     const destinations = [
       ['/docs/new/', 'a trailing slash'],
       ['/docs/new?tab=linux', 'a query string'],
@@ -329,26 +331,26 @@ describe('checkRedirects: redirect entries', () => {
       it(`fails a destination with ${problem}: ${destination}`, () => {
         assert.deepEqual(
           outcome(check([{ source: '/docs/old', destination }])),
-          ['R4 error']
+          ['redirect-destination error']
         )
       })
     }
   })
 
-  it('R5: fails a source that is also a page', () => {
+  it('source-is-page: fails a source that is also a page', () => {
     const violations = check([{ source: '/docs/new', destination: '/docs' }])
 
-    assert.deepEqual(outcome(violations), ['R5 error'])
+    assert.deepEqual(outcome(violations), ['source-is-page error'])
     assert.match(violations[0].message, /\/docs\/new/)
   })
 
-  it('R6: fails two redirects with the same source, once', () => {
+  it('duplicate-source: fails two redirects with the same source, once', () => {
     const violations = check([
       { source: '/docs/old', destination: '/docs/new' },
       { source: '/docs/old', destination: '/docs' }
     ])
 
-    assert.deepEqual(outcome(violations), ['R6 error'])
+    assert.deepEqual(outcome(violations), ['duplicate-source error'])
     assert.match(violations[0].message, /\/docs\/old/)
   })
 
@@ -356,7 +358,7 @@ describe('checkRedirects: redirect entries', () => {
     const redirects = [{ source: '/docs/old/', destination: '/docs/new' }]
 
     assert.deepEqual(outcome(check(redirects, redirects)), [
-      'R3 warning (base)'
+      'redirect-source warning (base)'
     ])
   })
 
@@ -367,13 +369,13 @@ describe('checkRedirects: redirect entries', () => {
     })
 
     assert.deepEqual(outcome(violations), [
-      'manifest warning (base)',
-      'R3 warning (base)'
+      'unreadable-base-manifest warning (base)',
+      'redirect-source warning (base)'
     ])
   })
 })
 
-describe('checkRedirects: R1 with redirects', () => {
+describe('checkRedirects: removed-url with redirects', () => {
   const routes = (...paths) => paths.map(page)
 
   it('passes when a removed page gets a redirect', () => {
@@ -397,7 +399,7 @@ describe('checkRedirects: R1 with redirects', () => {
 
     assert.deepEqual(
       checkRedirects({ base, head }).map(({ key }) => key),
-      ['R1 /docs/old']
+      ['removed-url /docs/old']
     )
   })
 
@@ -414,7 +416,7 @@ describe('checkRedirects: R1 with redirects', () => {
       checkRedirects({ base, head })
         .map(({ rule }) => rule)
         .sort(),
-      ['R1', 'R4']
+      ['redirect-destination', 'removed-url']
     )
   })
 })
@@ -426,7 +428,7 @@ describe('checkRedirects: manifest integrity', () => {
         `${rule} ${severity}${introduced ? '' : ' (base)'}`
     )
 
-  it('R7: fails a manifest path with no file, at its line', () => {
+  it('missing-file: fails a manifest path with no file, at its line', () => {
     const base = revision({ routes: [page('/foo.mdx')] })
     const head = revision(
       { routes: [page('/foo.mdx'), page('/new.mdx')] },
@@ -435,12 +437,12 @@ describe('checkRedirects: manifest integrity', () => {
 
     const violations = checkRedirects({ base, head })
 
-    assert.deepEqual(outcome(violations), ['R7 error'])
+    assert.deepEqual(outcome(violations), ['missing-file error'])
     assert.match(violations[0].message, /\/new\.mdx/)
     assert.equal(violations[0].line, lineOf(head, '"path": "/new.mdx"'))
   })
 
-  it('R7: warns about a file that is already missing on the base', () => {
+  it('missing-file: warns about a file that is already missing on the base', () => {
     const manifest = { routes: [page('/foo.mdx'), page('/gone.mdx')] }
 
     const violations = checkRedirects({
@@ -448,10 +450,10 @@ describe('checkRedirects: manifest integrity', () => {
       head: revision(manifest, { files: ['foo.mdx'] })
     })
 
-    assert.deepEqual(outcome(violations), ['R7 warning (base)'])
+    assert.deepEqual(outcome(violations), ['missing-file warning (base)'])
   })
 
-  it('R8: fails two manifest paths with the same URL, at the second one', () => {
+  it('duplicate-url: fails two manifest paths with the same URL, at the second one', () => {
     const base = revision({ routes: [page('/foo.mdx')] })
     const head = revision({
       routes: [page('/foo.mdx'), page('/foo/README.mdx')]
@@ -459,9 +461,77 @@ describe('checkRedirects: manifest integrity', () => {
 
     const violations = checkRedirects({ base, head })
 
-    assert.deepEqual(outcome(violations), ['R8 error'])
+    assert.deepEqual(outcome(violations), ['duplicate-url error'])
     assert.match(violations[0].message, /\/foo\.mdx.*\/foo\/README\.mdx/)
     assert.match(violations[0].message, /\/docs\/foo\b/)
     assert.equal(violations[0].line, lineOf(head, '"path": "/foo/README.mdx"'))
+  })
+})
+
+describe('rule titles', () => {
+  const ids = [
+    'unreadable-manifest',
+    'unreadable-base-manifest',
+    'removed-url',
+    'redirect-entry',
+    'redirect-source',
+    'redirect-destination',
+    'source-is-page',
+    'duplicate-source',
+    'missing-file',
+    'duplicate-url'
+  ]
+  const home = page('/README.mdx')
+
+  // An unreadable head manifest is always the only finding, and an unreadable
+  // base skips removed-url, so seeing every rule takes three comparisons.
+  const everyRule = () => [
+    ...checkRedirects({
+      base: revision({ routes: [home] }),
+      head: revision('{')
+    }),
+    ...checkRedirects({
+      base: revision('{'),
+      head: revision({ routes: [home] })
+    }),
+    ...checkRedirects({
+      base: revision({ routes: [home, page('/new.mdx'), page('/gone.mdx')] }),
+      head: revision(
+        {
+          routes: [
+            home,
+            page('/new.mdx'),
+            page('/no-file.mdx'),
+            page('/twin.mdx'),
+            page('/twin/README.mdx')
+          ],
+          redirects: [
+            { source: '/docs/x' },
+            { source: '/docs/bad/', destination: '/docs' },
+            { source: '/docs/old', destination: '/docs/missing' },
+            { source: '/docs/new', destination: '/docs' },
+            { source: '/docs/dup', destination: '/docs' },
+            { source: '/docs/dup', destination: '/docs' }
+          ]
+        },
+        {
+          files: ['README.mdx', 'new.mdx', 'twin.mdx', 'twin/README.mdx']
+        }
+      )
+    })
+  ]
+
+  it('gives every rule a title of its own', () => {
+    const violations = everyRule()
+    const titles = new Map(violations.map(({ rule, title }) => [rule, title]))
+
+    assert.deepEqual([...titles.keys()].sort(), [...ids].sort())
+    for (const { rule, title } of violations) {
+      assert.ok(
+        typeof title === 'string' && title.length > 0,
+        `${rule} has no title`
+      )
+    }
+    assert.equal(new Set(titles.values()).size, ids.length)
   })
 })
