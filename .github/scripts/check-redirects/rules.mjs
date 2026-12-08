@@ -155,7 +155,8 @@ export function pageUrl(path) {
 // What one revision serves, and the problems it has on its own. Findings get
 // their severity once the head is compared with the base.
 function readSite(manifest, revision) {
-  const pages = pageUrls(manifest.routes)
+  const paths = routePaths(manifest.routes)
+  const pages = pageUrls(paths)
   const lines = lineFinder(revision.manifestText)
   const redirects = readRedirects(manifest, pages, lines)
   return {
@@ -163,27 +164,36 @@ function readSite(manifest, revision) {
     working: new Set([...pages.keys(), ...redirects.sources]),
     findings: [
       ...redirects.findings,
-      ...pageFindings(pages, revision.paths, lines)
+      ...pageFindings(paths, pages, revision.paths, lines)
     ]
   }
 }
 
 // missing-file and duplicate-url.
-function pageFindings(pages, files, lines) {
+function pageFindings(paths, pages, files, lines) {
   const findings = []
-  for (const [url, paths] of pages) {
-    for (const path of new Set(paths)) {
-      if (!files.has(path.slice(1))) {
-        findings.push(
-          manifestFinding(
-            'missing-file',
-            path,
-            lines.path(path),
-            `manifest.json lists ${path}, but the file doesn't exist.`
-          )
+  for (const path of new Set(paths)) {
+    if (!isPagePath(path)) {
+      findings.push(
+        manifestFinding(
+          'missing-file',
+          path,
+          lines.path(path),
+          `manifest.json lists ${path}, which the site can't serve. A manifest path must start with / and end in .mdx.`
         )
-      }
+      )
+    } else if (!files.has(path.slice(1))) {
+      findings.push(
+        manifestFinding(
+          'missing-file',
+          path,
+          lines.path(path),
+          `manifest.json lists ${path}, but the file doesn't exist.`
+        )
+      )
     }
+  }
+  for (const [url, paths] of pages) {
     if (paths.length > 1) {
       findings.push(
         manifestFinding(
@@ -362,13 +372,17 @@ function removedUrlViolations(baseSite, headSite) {
     }))
 }
 
-function pageUrls(routes, urls = new Map()) {
-  for (const route of routes) {
-    if (route.path) {
-      const url = pageUrl(route.path)
-      urls.set(url, [...(urls.get(url) ?? []), route.path])
-    }
-    if (route.routes) pageUrls(route.routes, urls)
+const routePaths = (routes) =>
+  routes.flatMap((route) => [
+    ...('path' in route ? [route.path] : []),
+    ...('routes' in route ? routePaths(route.routes) : [])
+  ])
+
+function pageUrls(paths) {
+  const urls = new Map()
+  for (const path of paths.filter(isPagePath)) {
+    const url = pageUrl(path)
+    urls.set(url, [...(urls.get(url) ?? []), path])
   }
   return urls
 }
@@ -387,8 +401,8 @@ function routesProblem(routes, location) {
   for (const [index, route] of routes.entries()) {
     const at = `${location}[${index}]`
     if (!isObject(route)) return `${at} must be an object`
-    if ('path' in route && !isPagePath(route.path)) {
-      return `${at}.path must be a string that starts with / and ends in .mdx`
+    if ('path' in route && typeof route.path !== 'string') {
+      return `${at}.path must be a string`
     }
     if ('routes' in route) {
       if (!Array.isArray(route.routes)) return `${at}.routes must be an array`
