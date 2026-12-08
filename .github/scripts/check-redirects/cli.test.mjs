@@ -282,6 +282,29 @@ describe('check-redirects.mjs', () => {
     }
   )
 
+  it(
+    'fails a branch that hides a removed page behind a file name with a newline',
+    { skip: process.platform === 'win32' },
+    () => {
+      const dir = repo(twoPages)
+      git(dir, 'switch', '--quiet', '--create', 'feature')
+      commit(dir, {
+        'manifest.json': manifest('/bar.mdx'),
+        'foo.mdx': null,
+        'manifest.jsoa.mdx': twoPages['manifest.json'],
+        'manifest.jsoa.mdx\nHEAD:manifest.jsoa.mdx': 'x'
+      })
+
+      const result = run(dir, ['--base', 'main', '--head', 'feature'])
+
+      assert.equal(result.status, 1)
+      assert.match(
+        result.stdout,
+        /^manifest\.json: error: Docs URL stops working \[removed-url\]: \/docs\/foo/m
+      )
+    }
+  )
+
   it('exits 2 when a revision does not exist', () => {
     const dir = repo(twoPages)
 
@@ -293,7 +316,7 @@ describe('check-redirects.mjs', () => {
 })
 
 describe('readCommit', () => {
-  it('reads the manifest and the file list of a commit', () => {
+  it('reads the manifest, the file list and every .mdx file of a commit', () => {
     const dir = repo({ ...twoPages, 'graphics/logo.svg': '<svg/>' })
 
     const revision = readCommit(dir, 'main')
@@ -305,7 +328,27 @@ describe('readCommit', () => {
       'graphics/logo.svg',
       'manifest.json'
     ])
+    assert.deepEqual([...revision.mdx].sort(), [
+      ['bar.mdx', '# Bar\n'],
+      ['foo.mdx', '# Foo\n']
+    ])
   })
+})
+
+describe('readCommit with unusual file names', () => {
+  it(
+    'reads a file whose name contains a newline',
+    { skip: process.platform === 'win32' },
+    () => {
+      const dir = repo({ ...twoPages, 'odd\nname.mdx': '# Odd\n' })
+
+      const revision = readCommit(dir, 'main')
+
+      assert.equal(revision.manifestText, twoPages['manifest.json'])
+      assert.equal(revision.mdx.get('odd\nname.mdx'), '# Odd\n')
+      assert.equal(revision.mdx.get('foo.mdx'), '# Foo\n')
+    }
+  )
 })
 
 describe('readWorkingTree', () => {
@@ -320,5 +363,6 @@ describe('readWorkingTree', () => {
       'manifest.json',
       'new.mdx'
     ])
+    assert.equal(revision.mdx.get('new.mdx'), '# New\n')
   })
 })
