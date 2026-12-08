@@ -14,26 +14,24 @@ const violation = (overrides) => ({
   ...overrides
 })
 
-const nonPage = {
-  rule: 'link-to-non-page',
-  title: "Link to a URL that isn't a docs page",
+const missingFile = {
+  rule: 'missing-file',
+  title: 'Manifest path has no file',
   severity: 'warning'
 }
 const removedPage = violation()
 const newWarning = violation({
-  ...nonPage,
-  key: 'link-to-non-page a.mdx /docs/gone',
-  file: 'a.mdx',
+  ...missingFile,
+  key: 'missing-file /gone.mdx',
   line: 3,
-  message: 'a.mdx links to /docs/gone, which is not a page.'
+  message: "manifest.json lists /gone.mdx, but the file doesn't exist."
 })
 const oldWarning = violation({
-  ...nonPage,
-  key: 'link-to-non-page b.mdx /docs/old',
+  ...missingFile,
+  key: 'missing-file /old.mdx',
   introduced: false,
-  file: 'b.mdx',
   line: 7,
-  message: 'b.mdx links to /docs/old, which is not a page.'
+  message: "manifest.json lists /old.mdx, but the file doesn't exist."
 })
 
 // The summary escapes every ASCII punctuation mark, as CommonMark allows.
@@ -43,7 +41,7 @@ describe('annotations', () => {
   it('writes a workflow command per violation, titled with its rule', () => {
     assert.deepEqual(annotations([removedPage, newWarning]), [
       '::error file=manifest.json,title=Docs URL stops working::/docs/foo works before this change but not after it.',
-      "::warning file=a.mdx,line=3,title=Link to a URL that isn't a docs page::a.mdx links to /docs/gone, which is not a page."
+      "::warning file=manifest.json,line=3,title=Manifest path has no file::manifest.json lists /gone.mdx, but the file doesn't exist."
     ])
   })
 
@@ -60,11 +58,11 @@ describe('annotations', () => {
       lines.map((line) => line.match(/title=([^:]+)::/)[1]),
       [
         'Docs URL stops working',
-        "Link to a URL that isn't a docs page",
-        "Link to a URL that isn't a docs page"
+        'Manifest path has no file',
+        'Manifest path has no file'
       ]
     )
-    assert.match(lines[1], /file=a\.mdx/)
+    assert.match(lines[1], /line=3,/)
   })
 
   it('escapes the message and the properties', () => {
@@ -102,9 +100,8 @@ describe('summary', () => {
     const lines = markdown.split('\n')
     assert.ok(
       lines.includes(
-        String.raw`- **Link to a URL that isn\'t a docs page** ` +
-          '`link-to-non-page` ' +
-          String.raw`a\.mdx\:3 — a\.mdx links to \/docs\/gone\, which is not a page\.`
+        '- **Manifest path has no file** `missing-file` ' +
+          String.raw`manifest\.json\:3 — manifest\.json lists \/gone\.mdx\, but the file doesn\'t exist\.`
       )
     )
     assert.ok(
@@ -160,7 +157,7 @@ describe('plainText', () => {
       [
         'Redirect check: 1 error, 1 new warning, 0 existing warnings',
         'manifest.json: error: Docs URL stops working [removed-url]: /docs/foo works before this change but not after it.',
-        "a.mdx:3: warning: Link to a URL that isn't a docs page [link-to-non-page]: a.mdx links to /docs/gone, which is not a page."
+        "manifest.json:3: warning: Manifest path has no file [missing-file]: manifest.json lists /gone.mdx, but the file doesn't exist."
       ].join('\n')
     )
   })
