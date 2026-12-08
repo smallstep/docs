@@ -14,7 +14,7 @@
  * @property {string} message - what is wrong and how to fix it
  */
 
-const REFERENCE_PREFIX = '/docs/step-cli/reference/'
+const REFERENCE_ROOT = '/docs/step-cli/reference'
 
 // Authors read titles in annotations and the summary. Code, tests and
 // comparison keys use the ids.
@@ -359,10 +359,15 @@ function lineFinder(text) {
   }
 }
 
+// smallstep.com sends a dead reference URL to its nearest parent page, which
+// exists only while the reference root is a page.
 function removedUrlViolations(baseSite, headSite) {
+  const referenceFallback = headSite.pages.has(REFERENCE_ROOT)
   return [...baseSite.working]
     .filter(
-      (url) => !headSite.working.has(url) && !url.startsWith(REFERENCE_PREFIX)
+      (url) =>
+        !headSite.working.has(url) &&
+        !(referenceFallback && url.startsWith(`${REFERENCE_ROOT}/`))
     )
     .map((url) => ({
       rule: 'removed-url',
