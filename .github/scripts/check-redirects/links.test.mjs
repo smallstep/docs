@@ -25,6 +25,24 @@ describe('docsLinks', () => {
     )
   })
 
+  it('removes dot segments from a docs URL, as the browser does', () => {
+    const text = [
+      'https://smallstep.com/docs/step-ca/../ssh',
+      '[hosts](/docs/ssh/./hosts/..#keys)'
+    ].join('\n')
+
+    assert.deepEqual(links('ssh/README.mdx', text), ['1 /docs/ssh', '2 /docs/ssh'])
+  })
+
+  it('reads a non-ASCII path as the decoded path the router matches', () => {
+    const text = ['[café](café.mdx)', '<a href="café">café</a>'].join('\n')
+
+    assert.deepEqual(links('ssh/README.mdx', text), [
+      '1 /docs/ssh/café',
+      '2 /docs/ssh/café'
+    ])
+  })
+
   it("resolves a relative link against the file's directory, as the site does", () => {
     const text = [
       '[templates](templates.mdx#syntax)',
@@ -162,40 +180,44 @@ describe('docsLinks', () => {
   })
 
   // What smallstep.com's remark-relative-links.js renders for each target,
-  // with rootPath set to the file's manifest path. The first targets come from
-  // its remark-relative-links.test.js.
+  // with rootPath set to the file's manifest path, and the path the browser
+  // then requests from the page URL. The first targets come from its
+  // remark-relative-links.test.js.
   const rendered = [
-  ['design-document.mdx', './file.mdx', '/docs/file/'],
-  ['design-document.mdx', './provisioners.mdx#cloud-provisioners', '/docs/provisioners/#cloud-provisioners'],
-  ['design-document.mdx', '../README.md', '/'],
-  ['design-document.mdx', '../../parent/child.mdx', '/docs/parent/child/'],
-  ['step-ca/provisioners.mdx', './file.mdx', '/docs/step-ca/file/'],
-  ['step-ca/provisioners.mdx', './provisioners.mdx#cloud-provisioners', '/docs/step-ca/provisioners/#cloud-provisioners'],
-  ['step-ca/provisioners.mdx', '../README.md', '/docs/'],
-  ['step-ca/provisioners.mdx', '../../parent/child.mdx', '/parent/child/'],
-  ['step-ca/README.mdx', './file.mdx', '/docs/step-ca/file/'],
-  ['step-ca/README.mdx', './provisioners.mdx#cloud-provisioners', '/docs/step-ca/provisioners/#cloud-provisioners'],
-  ['step-ca/README.mdx', '../README.md', '/docs/'],
-  ['step-ca/README.mdx', '../../parent/child.mdx', '/parent/child/'],
-  ['step-cli/reference/ca/README.mdx', './file.mdx', '/docs/step-cli/reference/ca/file/'],
-  ['step-cli/reference/ca/README.mdx', './provisioners.mdx#cloud-provisioners', '/docs/step-cli/reference/ca/provisioners/#cloud-provisioners'],
-  ['step-cli/reference/ca/README.mdx', '../README.md', '/docs/step-cli/reference/'],
-  ['step-cli/reference/ca/README.mdx', '../../parent/child.mdx', '/docs/step-cli/parent/child/'],
-  ['step-ca/provisioners.mdx', '../../../parent/child.mdx', '/docs/parent/child/'],
-  ['step-cli/reference/ca/README.mdx', '../../../../step-ca.mdx', '/step-ca/'],
-  ['step-cli/reference/ca/README.mdx', '../../../../../step-ca.mdx', '/docs/step-ca/'],
-  ['step-ca/provisioners.mdx', 'templates.md#syntax', '/docs/step-ca/templates/#syntax'],
-  ['step-ca/provisioners.mdx', '/docs/step-ca/README.mdx', '/docs/step-ca/'],
-  ['step-ca/provisioners.mdx', '/step-ca/templates.mdx', '/step-ca/templates/']
+    ['design-document.mdx', './file.mdx', '/docs/file/', '/docs/file/'],
+    ['design-document.mdx', './provisioners.mdx#cloud-provisioners', '/docs/provisioners/#cloud-provisioners', '/docs/provisioners/'],
+    ['design-document.mdx', '../README.md', '/', '/'],
+    ['design-document.mdx', '../../parent/child.mdx', '/docs/parent/child/', '/docs/parent/child/'],
+    ['step-ca/provisioners.mdx', './file.mdx', '/docs/step-ca/file/', '/docs/step-ca/file/'],
+    ['step-ca/provisioners.mdx', './provisioners.mdx#cloud-provisioners', '/docs/step-ca/provisioners/#cloud-provisioners', '/docs/step-ca/provisioners/'],
+    ['step-ca/provisioners.mdx', '../README.md', '/docs/', '/docs/'],
+    ['step-ca/provisioners.mdx', '../../parent/child.mdx', '/parent/child/', '/parent/child/'],
+    ['step-ca/README.mdx', './file.mdx', '/docs/step-ca/file/', '/docs/step-ca/file/'],
+    ['step-ca/README.mdx', './provisioners.mdx#cloud-provisioners', '/docs/step-ca/provisioners/#cloud-provisioners', '/docs/step-ca/provisioners/'],
+    ['step-ca/README.mdx', '../README.md', '/docs/', '/docs/'],
+    ['step-ca/README.mdx', '../../parent/child.mdx', '/parent/child/', '/parent/child/'],
+    ['step-cli/reference/ca/README.mdx', './file.mdx', '/docs/step-cli/reference/ca/file/', '/docs/step-cli/reference/ca/file/'],
+    ['step-cli/reference/ca/README.mdx', './provisioners.mdx#cloud-provisioners', '/docs/step-cli/reference/ca/provisioners/#cloud-provisioners', '/docs/step-cli/reference/ca/provisioners/'],
+    ['step-cli/reference/ca/README.mdx', '../README.md', '/docs/step-cli/reference/', '/docs/step-cli/reference/'],
+    ['step-cli/reference/ca/README.mdx', '../../parent/child.mdx', '/docs/step-cli/parent/child/', '/docs/step-cli/parent/child/'],
+    ['step-ca/provisioners.mdx', '../../../parent/child.mdx', '/docs/parent/child/', '/docs/parent/child/'],
+    ['step-cli/reference/ca/README.mdx', '../../../../step-ca.mdx', '/step-ca/', '/step-ca/'],
+    ['step-cli/reference/ca/README.mdx', '../../../../../step-ca.mdx', '/docs/step-ca/', '/docs/step-ca/'],
+    ['step-ca/provisioners.mdx', 'templates.md#syntax', '/docs/step-ca/templates/#syntax', '/docs/step-ca/templates/'],
+    ['step-ca/provisioners.mdx', '/docs/step-ca/README.mdx', '/docs/step-ca/', '/docs/step-ca/'],
+    ['step-ca/provisioners.mdx', '/step-ca/templates.mdx', '/step-ca/templates/', '/step-ca/templates/'],
+    ['step-ca/provisioners.mdx', '../README.mdx#x', '/docs/step-ca/../#x', '/docs/'],
+    ['step-ca/provisioners.mdx', '../step-cli/README.mdx?os=linux#x', '/docs/step-cli?os=linux/#x', '/docs/step-cli'],
   ]
 
-  for (const [file, target, url] of rendered) {
-    it(`resolves ${target} in ${file} to what the site renders, ${url}`, () => {
-      const docsUrl = url.replace(/#.*$/, '').replace(/\/$/, '')
+  for (const [file, target, href, requested] of rendered) {
+    it(`resolves ${target} in ${file} to where the site's ${href} leads`, () => {
+      // smallstep.com redirects /:path*/index.html to /:path*/.
+      const url = requested.replace(/\/$/, '').replace(/\/index\.html$/, '')
 
       assert.deepEqual(
         docsLinks(file, `[link](${target})`).map((link) => link.url),
-        docsUrl === '/docs' || docsUrl.startsWith('/docs/') ? [docsUrl] : []
+        url === '/docs' || url.startsWith('/docs/') ? [url] : []
       )
     })
   }
