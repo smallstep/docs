@@ -65,24 +65,12 @@ const twoPages = {
   'bar.mdx': '# Bar\n'
 }
 
-// The lines the Actions runner would run as workflow commands: those that
-// start with :: or hold the legacy ##[ form, outside a stop-commands block.
-const commandLines = (output) => {
-  const commands = []
-  let resume = null
-  for (const line of output.split('\n').map((text) => text.trim())) {
-    if (resume) {
-      if (line === resume) resume = null
-      continue
-    }
-    const stop = line.match(/^::stop-commands::(.+)$/)
-    if (stop) {
-      resume = `::${stop[1]}::`
-      continue
-    }
-    if (line.startsWith('::') || line.includes('##[')) commands.push(line)
-  }
-  return commands
+// On a runner, the check prints only workflow commands, one per line.
+const runnerLines = (result) => {
+  assert.equal(result.stderr, '')
+  const lines = result.stdout.split('\n').filter(Boolean)
+  for (const line of lines) assert.match(line, /^::(error|warning)[ :]/)
+  return lines
 }
 
 const run = (dir, args, env = {}, script = CLI) =>
@@ -108,8 +96,8 @@ describe('check-redirects.mjs', () => {
 
     assert.equal(result.status, 1)
     assert.match(
-      result.stdout,
-      /^::error file=manifest\.json,title=Docs URL stops working::\/docs\/foo works before/m
+      runnerLines(result)[0],
+      /^::error file=manifest\.json,title=Docs URL stops working::\/docs\/foo works before/
     )
     assert.ok(
       readFileSync(summaryFile, 'utf8').includes(
@@ -134,24 +122,37 @@ describe('check-redirects.mjs', () => {
     })
 
     assert.equal(result.status, 1)
-    const commands = commandLines(result.stdout)
-    assert.equal(commands.length, 1)
+    const lines = runnerLines(result)
+    assert.equal(lines.length, 1)
     assert.match(
-      commands[0],
-      /^::error file=manifest\.json,title=Docs URL stops working::/
+      lines[0],
+      /^::error file=manifest\.json,title=Docs URL stops working::\/docs\/foo ##\[error\]legacy%0A::error::forged works/
     )
   })
 
-  it("keeps git's error text inert in GitHub Actions", () => {
+  it("prints git's error as one escaped error command in GitHub Actions", () => {
     const dir = repo(twoPages)
 
-    const result = run(dir, ['--base', '##[error]forged'], {
+    const result = run(dir, ['--base', '##[error]forged\n::warning::x'], {
       GITHUB_ACTIONS: 'true'
     })
 
     assert.equal(result.status, 2)
-    assert.match(result.stderr, /forged/)
-    assert.deepEqual(commandLines(result.stderr), [])
+    const lines = runnerLines(result)
+    assert.equal(lines.length, 1)
+    assert.match(lines[0], /^::error::check-redirects couldn't read/)
+    assert.match(lines[0], /##\[error\]forged%0A::warning::x/)
+  })
+
+  it('prints a usage error as one error command in GitHub Actions', () => {
+    const dir = repo(twoPages)
+
+    const result = run(dir, ['--no-such-option'], { GITHUB_ACTIONS: 'true' })
+
+    assert.equal(result.status, 2)
+    const lines = runnerLines(result)
+    assert.equal(lines.length, 1)
+    assert.match(lines[0], /^::error::.*no-such-option.*%0AUsage: /)
   })
 
   it('passes a branch that keeps every page', () => {

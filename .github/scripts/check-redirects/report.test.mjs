@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { annotations, inert, plainText, summary } from './report.mjs'
+import { annotations, plainText, summary } from './report.mjs'
 
 const violation = (overrides) => ({
   rule: 'removed-url',
@@ -73,15 +73,6 @@ describe('annotations', () => {
     assert.equal(
       line,
       '::error file=a%3Ab%2Cc.mdx,title=Docs URL stops working::100%25 broken%0Asecond line%0D'
-    )
-  })
-})
-
-describe('inert', () => {
-  it('wraps text so the runner reads no workflow command in it', () => {
-    assert.equal(
-      inert('a\n::error::x\n##[error]y', 'token'),
-      '::stop-commands::token\na\n::error::x\n##[error]y\n::token::'
     )
   })
 })
