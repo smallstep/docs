@@ -128,30 +128,35 @@ function docsUrl(file, target, kind) {
     target = target.slice(SITE.length) || '/'
     kind = 'absolute'
   }
-  if (isAsset(target)) return null
 
-  let path = target
-  if (kind === 'markdown') path = renderedMarkdownUrl(file, target)
-  else if (kind === 'jsx' && !target.startsWith('/')) {
-    // The site leaves JSX alone, so the browser resolves it from the page URL.
-    const page = `${SITE}${pageUrl(`/${file}`)}/`
-    if (!URL.canParse(target, page)) return null
-    const resolved = new URL(target, page)
-    if (resolved.origin !== SITE) return null
-    path = resolved.pathname
-  }
+  // The site rewrites only Markdown links. The browser resolves every href
+  // from the page URL.
+  const href = kind === 'markdown' ? renderedMarkdownUrl(file, target) : target
+  const page = `${SITE}${pageUrl(`/${file}`)}/`
+  if (!URL.canParse(href, page)) return null
+  const resolved = new URL(href, page)
+  if (resolved.origin !== SITE) return null
 
-  // The router also serves a README page at <directory>/README, and
-  // smallstep.com redirects /:path*/index.html to /:path*/.
-  const url = path
-    .replace(/[?#].*$/, '')
+  // The router matches the decoded path. It also serves a README page at
+  // <directory>/README, and smallstep.com redirects /:path*/index.html to
+  // /:path*/.
+  const url = decodePath(resolved.pathname)
     .replace(/\/+$/, '')
     .replace(/\/(?:index\.html|README)$/, '')
+  if (isAsset(url)) return null
   return url === '/docs' || url.startsWith('/docs/') ? url : null
 }
 
-function isAsset(target) {
-  const path = target.replace(/[?#].*$/, '')
+// A malformed escape such as %zz stays as written, so it matches no page.
+function decodePath(path) {
+  try {
+    return decodeURI(path)
+  } catch {
+    return path
+  }
+}
+
+function isAsset(path) {
   const name = path.slice(path.lastIndexOf('/') + 1)
   const dot = name.lastIndexOf('.')
   return (
