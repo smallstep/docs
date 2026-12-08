@@ -158,6 +158,36 @@ describe('docsLinks', () => {
     assert.deepEqual(links('ssh/README.mdx', text), ['6 /docs/step-ca'])
   })
 
+  it('closes a fence only with the same character and no info string', () => {
+    const text = [
+      '```',
+      '~~~',
+      'curl https://smallstep.com/docs/after-tildes',
+      '```js',
+      'curl https://smallstep.com/docs/after-an-info-string',
+      '```',
+      '~~~ a`b',
+      'curl https://smallstep.com/docs/in-a-tilde-fence',
+      '```',
+      '~~~~',
+      'Read [the guide](https://smallstep.com/docs/step-ca).'
+    ].join('\n')
+
+    assert.deepEqual(links('ssh/README.mdx', text), ['11 /docs/step-ca'])
+  })
+
+  it('opens no fence on a backtick line whose info string has a backtick', () => {
+    const text = [
+      '```js` https://smallstep.com/docs/ssh',
+      'Read [the guide](https://smallstep.com/docs/step-ca).'
+    ].join('\n')
+
+    assert.deepEqual(links('ssh/README.mdx', text), [
+      '1 /docs/ssh',
+      '2 /docs/step-ca'
+    ])
+  })
+
   it('skips a fence in a file with CRLF line endings', () => {
     const text = [
       '```bash',
