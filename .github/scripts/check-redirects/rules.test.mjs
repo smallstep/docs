@@ -53,16 +53,6 @@ describe('readManifest', () => {
       /routes\[0\]\.path/
     ],
     [
-      'a path without a leading slash',
-      '{ "routes": [{ "path": "foo.mdx" }] }',
-      /routes\[0\]\.path/
-    ],
-    [
-      'a path without .mdx',
-      '{ "routes": [{ "path": "/foo.md" }] }',
-      /routes\[0\]\.path/
-    ],
-    [
       'nested routes that are not an array',
       '{ "routes": [{ "title": "Platform", "routes": {} }] }',
       /routes\[0\]\.routes/
@@ -80,6 +70,18 @@ describe('readManifest', () => {
 
       assert.equal(manifest, undefined)
       assert.match(problem, location)
+    })
+  }
+
+  // The site walks these and never matches them, so missing-file reports them.
+  for (const path of ['foo.mdx', '/foo.md', 'https://smallstep.com/blog']) {
+    it(`accepts a path the site can walk but not serve: ${path}`, () => {
+      const { manifest, problem } = readManifest(
+        JSON.stringify({ routes: [page(path)] })
+      )
+
+      assert.equal(problem, undefined)
+      assert.equal(manifest.routes[0].path, path)
     })
   }
 })
@@ -459,6 +461,40 @@ describe('checkRedirects: manifest integrity', () => {
     })
 
     assert.deepEqual(outcome(violations), ['missing-file warning (base)'])
+  })
+
+  it('missing-file: fails a path that does not start with / and end in .mdx', () => {
+    const base = revision({ routes: [page('/foo.mdx')] })
+    const head = revision({ routes: [page('/foo.mdx'), page('foo/bar.mdx')] })
+
+    const violations = checkRedirects({ base, head })
+
+    assert.deepEqual(outcome(violations), ['missing-file error'])
+    assert.match(
+      violations[0].message,
+      /foo\/bar\.mdx.*must start with \/ and end in \.mdx/
+    )
+    assert.equal(violations[0].line, lineOf(head, '"path": "foo/bar.mdx"'))
+  })
+
+  it('missing-file: runs every other rule when the base has a path the site cannot serve', () => {
+    const blog = page('https://smallstep.com/blog')
+    const base = revision({
+      routes: [page('/foo.mdx'), page('/bar.mdx'), blog]
+    })
+    const head = revision({ routes: [page('/bar.mdx'), blog] })
+
+    assert.deepEqual(outcome(checkRedirects({ base, head })).sort(), [
+      'missing-file warning (base)',
+      'removed-url error'
+    ])
+  })
+
+  it('does not count a path the site cannot serve as a page', () => {
+    const base = revision({ routes: [page('/foo.mdx'), page('/foo.md')] })
+    const head = revision({ routes: [page('/foo.mdx')] })
+
+    assert.deepEqual(checkRedirects({ base, head }), [])
   })
 
   it('duplicate-url: fails two manifest paths with the same URL, at the second one', () => {
