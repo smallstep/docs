@@ -53,8 +53,9 @@ When a pull request takes a URL away, it must also add a redirect for that URL t
 - If the page has no successor, redirect to the closest related page.
   If there's none, use the nearest parent page, such as `/docs/tutorials` for a tutorial, and otherwise `/docs`.
   Never pick an unrelated page to make the check pass.
-- Pages under `step-cli/reference` don't need a redirect.
+- Pages under `step-cli/reference` don't need a redirect while the reference root, `/docs/step-cli/reference`, is still a page.
   smallstep.com sends a removed reference URL to its nearest parent page.
+  If you remove or redirect the reference root, every removed reference page needs a redirect.
 - Keep a redirect until the docs serve a page at its `source` again.
 
 The `check-redirects` pull request check enforces these rules.
@@ -64,7 +65,9 @@ To run it locally, you need Node.js 22 or later:
 node .github/scripts/check-redirects.mjs
 ```
 
-It compares your working tree with `upstream/main`, or with `origin/main` if there's no `upstream` remote.
+It compares your working tree with the merge base of `HEAD` and `upstream/main`.
+If the ref `refs/remotes/upstream/main` doesn't exist, it uses `origin/main` instead.
+The first line of the output names the base and the merge base commit.
 
 ## Practical zero trust
 
