@@ -465,15 +465,86 @@ The Linux packages register the agent as a PKCS#11 module for you, by installing
   Module registration requires Smallstep agent v0.67.4 or later.
 </Alert>
 
-NSS-based applications, such as Google Chrome and Firefox, don't read p11-kit module configuration. For those, register the module manually, as shown below.
+#### Web browsers
 
-#### Example usage: Google Chrome
+Google Chrome and Firefox use NSS to find client certificates. NSS finds the agent's module through the p11-kit proxy module, `p11-kit-proxy.so`. The configuration that is necessary depends on the p11-kit version and on the distribution.
 
-For this example, we’re using Ubuntu 24.04. The location of `p11-kit-client.so` may vary.
+<Alert severity="info">
+  The instructions for p11-kit 0.25.6 or later require Smallstep agent v0.72.0 or later. With an earlier agent, use the instructions for [p11-kit earlier than 0.25.6](#earlier-p11-kit-versions).
+</Alert>
 
-Let’s make client certificates and keys from the agent available to Google Chrome via PKCS#11 tokens. We will use `modutil` and an NSS database. Google Chrome defaults to storing an NSS database in `~/.pki/nssdb`, so we can leverage that.
+Find the p11-kit version:
 
-To use Smallstep certificates in Chrome, first point the p11-kit client library at the agent's running PKCS#11 socket, then register it with `modutil`:
+```bash
+# Fedora, RHEL, and Enterprise Linux
+rpm -q p11-kit
+
+# Debian and Ubuntu
+dpkg-query -W p11-kit
+```
+
+| p11-kit version | Distribution | Browser configuration |
+|---|---|---|
+| 0.25.6 or later | Fedora, RHEL, and Enterprise Linux | [None](#fedora-rhel-and-enterprise-linux), with crypto-policies 20240520 or later |
+| 0.25.6 or later | Debian and Ubuntu | [Add `p11-kit-proxy.so` to the NSS database](#debian-and-ubuntu) |
+| Earlier than 0.25.6 | All | [Add `p11-kit-client.so` to the NSS database and set `P11_KIT_SERVER_ADDRESS`](#earlier-p11-kit-versions) |
+
+For example, Fedora 44, Rocky Linux 9.8, and Ubuntu 26.04 have p11-kit 0.25.6 or later. Ubuntu 24.04 and Debian 13 have an earlier version.
+
+##### Fedora, RHEL, and Enterprise Linux
+
+No configuration is necessary. The system crypto-policies load `p11-kit-proxy.so` into all NSS applications, and the proxy reads `/etc/pkcs11/modules/step-agent.module`. Google Chrome and Firefox show the certificates from the agent the next time they start.
+
+Do not set `P11_KIT_SERVER_ADDRESS`, and do not add a module with `modutil`.
+
+This path also requires crypto-policies 20240520 or later. An Enterprise Linux system that does not have the current updates can have an earlier version, which does not load the proxy. Find the versions:
+
+```bash
+rpm -q p11-kit crypto-policies
+```
+
+If a version is too early, run `sudo dnf update -y p11-kit crypto-policies`, or use the instructions for [p11-kit earlier than 0.25.6](#earlier-p11-kit-versions).
+
+To make sure that NSS sees the certificates from the agent, list them as a desktop user. `certutil` is in the `nss-tools` package:
+
+```bash
+mkdir -p ~/.pki/nssdb
+[ -f ~/.pki/nssdb/cert9.db ] || certutil -d sql:$HOME/.pki/nssdb -N --empty-password
+certutil -d sql:$HOME/.pki/nssdb -L -h all | grep Endpoints
+```
+
+The output shows one line that starts with `Endpoints:` for each certificate.
+
+##### Debian and Ubuntu
+
+On Debian and Ubuntu, NSS does not load the p11-kit proxy module by default. Add the module to the NSS database one time for each user. You do not have to set `P11_KIT_SERVER_ADDRESS`.
+
+Google Chrome keeps its NSS database in `~/.pki/nssdb`. Close Chrome, then add the proxy module with `modutil` (from the `libnss3-tools` package):
+
+```bash
+modutil -dbdir ~/.pki/nssdb -add p11-kit-proxy \
+        -libfile /usr/lib/x86_64-linux-gnu/p11-kit-proxy.so
+```
+
+On ARM64 systems, the library is `/usr/lib/aarch64-linux-gnu/p11-kit-proxy.so`.
+
+Start Chrome again. Chrome now has access to the certificates that Smallstep manages.
+
+<Alert severity="warning">
+Add `p11-kit-proxy.so`, not `p11-kit-client.so`. When NSS loads `p11-kit-client.so` directly, p11-kit does not read `/etc/pkcs11/modules/step-agent.module`, and the client library cannot find the agent unless `P11_KIT_SERVER_ADDRESS` is set.
+</Alert>
+
+Firefox keeps a separate NSS database in each profile. To add the proxy module in Firefox, go to **Settings** > **Privacy & Security** > **Security Devices**, choose **Load**, and enter the path of `p11-kit-proxy.so`.
+
+On Ubuntu, use the Firefox `.deb` package [from Mozilla](https://support.mozilla.org/kb/install-firefox-linux). The Firefox snap, which is the Ubuntu default, cannot use the agent, because its AppArmor profile blocks access to the agent's PKCS#11 socket and to `/etc/pkcs11/modules`.
+
+##### Earlier p11-kit versions
+
+p11-kit versions earlier than 0.25.6 ignore the `server-address` option in `step-agent.module`. On these versions, add the p11-kit client library to the NSS database, and use the `P11_KIT_SERVER_ADDRESS` environment variable to give it the location of the agent's PKCS#11 socket. This method also operates on later versions of p11-kit.
+
+For this example, we’re using Google Chrome on Ubuntu 24.04. The location of `p11-kit-client.so` may vary. On Fedora, RHEL, and Enterprise Linux, it is `/usr/lib64/pkcs11/p11-kit-client.so`.
+
+First point the p11-kit client library at the agent's running PKCS#11 socket, then register it with `modutil`:
 
 ```bash
 export P11_KIT_SERVER_ADDRESS=unix:path=/run/step-agent/step-agent-pkcs11.sock
