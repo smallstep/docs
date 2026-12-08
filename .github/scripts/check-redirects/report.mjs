@@ -6,10 +6,11 @@
  * @returns {string[]}
  */
 export function annotations(violations) {
-  return ordered(violations).map(({ severity, file, line, rule, message }) => {
+  return ordered(violations).map((violation) => {
+    const { severity, file, line, message } = violation
     const properties = [`file=${escapeProperty(file)}`]
     if (line) properties.push(`line=${line}`)
-    properties.push(`title=${escapeProperty(rule)}`)
+    properties.push(`title=${escapeProperty(titleOf(violation))}`)
     return `::${severity} ${properties.join(',')}::${escapeData(message)}`
   })
 }
@@ -37,7 +38,7 @@ export function summary(violations) {
       lines.push('', `### ${heading}`, '')
       for (const violation of group) {
         lines.push(
-          `- **${violation.rule}** ${markdownText(location(violation))} — ${markdownText(violation.message)}`
+          `- **${markdownText(titleOf(violation))}** \`${violation.rule}\` ${markdownText(location(violation))} — ${markdownText(violation.message)}`
         )
       }
     }
@@ -56,7 +57,7 @@ export function plainText(violations) {
     `Redirect check: ${counts(grouped(violations))}`,
     ...ordered(violations).map(
       (violation) =>
-        `${violation.severity} ${violation.rule} ${oneLine(location(violation))}: ${oneLine(violation.message)}`
+        `${oneLine(location(violation))}: ${violation.severity}: ${titleOf(violation)} [${violation.rule}]: ${oneLine(violation.message)}`
     )
   ].join('\n')
 }
@@ -100,6 +101,10 @@ const counts = ({ errors, newWarnings, oldWarnings }) =>
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`
 
 const location = ({ file, line }) => (line ? `${file}:${line}` : file)
+
+// Every rule has a title. The id stands in for a missing one, so the output
+// still names the rule.
+const titleOf = ({ title, rule }) => title ?? rule
 
 // Messages quote text from the change, which can hold line breaks and other
 // control characters. A visible mark keeps each violation on one line.

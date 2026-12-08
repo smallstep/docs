@@ -77,7 +77,7 @@ function compare({ base, head }) {
         severity: 'warning',
         introduced: false,
         file: 'manifest.json',
-        message: `The base manifest.json is unreadable (${baseRead.problem}), so R1 was skipped and every other finding is a warning.`
+        message: `The base manifest.json is unreadable (${baseRead.problem}), so "${TITLES['removed-url']}" was skipped and every other finding is a warning.`
       },
       ...headSite.findings.map((finding) => ({
         ...finding,
@@ -358,7 +358,7 @@ function removedUrlViolations(baseSite, headSite) {
       severity: 'error',
       introduced: true,
       file: 'manifest.json',
-      message: `${url} works before this change but not after it. Add a redirect to "redirects" in manifest.json: { "source": "${url}", "destination": "/docs/…" }`
+      message: `${url} works before this change but not after it. Add a redirect to "redirects" in manifest.json: { "source": "${url}", "destination": "/docs/…" }. If the page has no successor, redirect to the closest related page or a parent page.`
     }))
 }
 
