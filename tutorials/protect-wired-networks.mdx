@@ -1,5 +1,5 @@
 ---
-updated_at: September 02, 2026
+updated_at: December 1, 2026
 title: Protect Wired Networks with 802.1X EAP-TLS
 html_title: Protect Wired Networks with 802.1X EAP-TLS Certificates and Smallstep
 description: Set up certificate-based Ethernet access. Issue client certificates via the Smallstep API, configure RADIUS and your switches, and deploy to clients.
@@ -134,7 +134,7 @@ curl -sH @api_headers --request GET \
 ```
 
 The RADIUS service is EAP-TLS only, and it validates the full certificate chain and checks revocation on every authentication.
-For dynamic VLAN assignment, RadSec transport, dedicated static IPs, and authorization webhooks,
+For dynamic VLAN assignment, RadSec transport, dedicated static IPs, and authorization and enrichment webhooks,
 see [Enterprise RADIUS](./protect-wireless-networks.mdx#option-2-smallstep-enterprise-radius).
 You can also [bring your own RADIUS server](./protect-wireless-networks.mdx#option-3-bring-your-own-radius-server).
 
@@ -154,6 +154,8 @@ Every switch vendor exposes 802.1X differently, but the configuration follows th
 5. **(Enterprise RADIUS) Assign VLANs dynamically** with RADIUS reply attributes
    (`Tunnel-Type`, `Tunnel-Medium-Type`, `Tunnel-Private-Group-ID`)
    instead of configuring VLANs per port.
+   The VLAN ID can come from your own systems through an
+   [enrichment webhook](./protect-wireless-networks.mdx#reply-attributes-from-an-enrichment-webhook).
 
 Consult your switch vendor's 802.1X documentation for exact commands.
 
@@ -186,18 +188,29 @@ The new resource appears in the dashboard under [Protect → Ethernet](https://s
 
 ## Agent-managed clients
 
-If your devices run the [Smallstep Agent](../platform/smallstep-agent.mdx), you're done.
+On Linux, if your devices run the [Smallstep Agent](../platform/smallstep-agent.mdx), you're done.
 
 On its next sync, the agent on every device matching the credential's policy will
 request a hardware-bound client certificate,
 install the RADIUS server CA as trusted,
-and configure the wired 802.1X network profile—on macOS, Windows, and Linux.
+and configure the wired 802.1X network profile in NetworkManager.
+
+On Windows, the agent requests and renews the client certificate,
+but it does not configure the wired network profile.
+Deliver the wired profile with your MDM, as described in [MDM-managed clients](#mdm-managed-clients) below.
+The credential reports a warning status on these devices,
+because the agent cannot apply the wired configuration itself.
+The certificate is still issued and renewed.
+
+On macOS, the agent does not configure the wired network profile,
+and an MDM profile cannot use a certificate issued by the agent.
+To protect wired macOS clients, use your MDM to issue the client certificate
+and deliver the wired network profile together.
+For an example of MDM-issued certificates, see [macOS and iOS with Jamf Pro (SCEP)](./protect-wireless-networks.mdx#macos-and-ios-with-jamf-pro-scep) in the wireless guide.
 
 ## MDM-managed clients
 
-You can also deliver the wired network profile with your MDM.
-This is useful when you need a custom 802.1X configuration,
-or when you prefer to consolidate network settings in your MDM
+On Windows, deliver the wired network profile with your MDM
 while the Smallstep Agent manages the credential itself.
 
 ### Windows with Intune (agent credential + OMA-URI profile)
