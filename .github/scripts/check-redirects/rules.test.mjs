@@ -637,6 +637,26 @@ describe('checkRedirects: links', () => {
     assert.match(violations[0].message, /\/docs\/old/)
   })
 
+  it('link-to-removed-page: fails a link that only the head adds', () => {
+    const violations = checkRedirects({
+      base: revision(before, { mdx: { 'new.mdx': '# New\n' } }),
+      head: revision(after, { mdx: { 'new.mdx': '# New\n[old](/docs/old)\n' } })
+    })
+
+    assert.deepEqual(outcome(violations), [
+      'link-to-removed-page error new.mdx:2'
+    ])
+  })
+
+  it('link-to-removed-page: passes a link that the head points at the new page', () => {
+    const violations = checkRedirects({
+      base: revision(before, { mdx: { 'new.mdx': '[old](/docs/old)\n' } }),
+      head: revision(after, { mdx: { 'new.mdx': '[new](/docs/new)\n' } })
+    })
+
+    assert.deepEqual(outcome(violations), [])
+  })
+
   it('link-to-removed-page: only warns when a generated reference page has the link', () => {
     const mdx = { 'step-cli/reference/README.mdx': 'See [old](/docs/old).\n' }
 

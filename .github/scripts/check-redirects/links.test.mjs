@@ -113,6 +113,17 @@ describe('docsLinks', () => {
     ])
   })
 
+  it('trims the punctuation that ends a sentence from a bare URL', () => {
+    const text =
+      'See https://smallstep.com/docs/ssh. Or https://smallstep.com/docs/step-ca, then https://smallstep.com/docs/mtls!'
+
+    assert.deepEqual(links('ssh/README.mdx', text), [
+      '1 /docs/ssh',
+      '1 /docs/step-ca',
+      '1 /docs/mtls'
+    ])
+  })
+
   it('skips images, code, other schemes and hosts, anchors and assets', () => {
     const text = [
       '![diagram](https://smallstep.com/docs/step-ca)',
@@ -266,6 +277,7 @@ describe('docsLinks', () => {
       '](x'.repeat(30_000),
       '` a'.repeat(30_000),
       'https://smallstep.com/docs/' + 'a'.repeat(100_000),
+      'https://smallstep.com/docs/' + '.'.repeat(100_000) + '/',
       '<a href="' + 'b'.repeat(100_000),
       '[x]: ' + 'c'.repeat(100_000)
     ].join('\n')
