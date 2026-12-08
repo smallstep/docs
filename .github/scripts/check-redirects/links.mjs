@@ -2,8 +2,6 @@ import { posix } from 'node:path'
 
 const SITE = 'https://smallstep.com'
 
-// Every repeat is bounded, and lines are matched one at a time, so no pattern
-// backtracks across a whole hostile file.
 const FENCE = /^[ \t]*(`{3,}|~{3,})(.*)$/
 const DEFINITION = /^ {0,3}\[([^\]]{1,500})\]:[ \t]*<?([^\s<>]{1,2000})/
 const INLINE =
@@ -70,8 +68,8 @@ const isClosingFence = (marker, fence) =>
   marker[1].length >= fence.length &&
   marker[2].trim() === ''
 
-// Inline code shows text, not links. A run of backticks opens a span that the
-// next run of the same length closes; a run with no partner is literal.
+// A run of backticks opens a code span that the next run of the same length
+// closes. A run with no partner is literal.
 function withoutCodeSpans(line) {
   const runs = [...line.matchAll(/`+/g)].map((match) => ({
     start: match.index,
@@ -99,8 +97,6 @@ function withoutCodeSpans(line) {
   return result + line.slice(copied)
 }
 
-// Link targets in one line of prose. Each match is blanked out, so a URL that
-// is also a link's text or target is read once.
 function targets(line) {
   const definition = line.match(DEFINITION)
   if (definition) {
@@ -125,8 +121,6 @@ function targets(line) {
   return found
 }
 
-// The docs URL a link leads to on smallstep.com, or null when it leads
-// elsewhere or to an asset.
 function docsUrl(file, target, kind) {
   if (target.startsWith('#') || target.startsWith('//')) return null
   if (/^[a-z][a-z\d+.-]*:/i.test(target)) {

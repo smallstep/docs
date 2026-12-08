@@ -21,7 +21,6 @@ export { pageUrl }
 
 const REFERENCE_ROOT = '/docs/step-cli/reference'
 
-// Rules that only warn, even about a problem the change introduces.
 const WARNING_RULES = new Set(['link-to-non-page'])
 
 const TITLES = Object.freeze({
@@ -355,8 +354,8 @@ function lineFinder(text) {
   }
 }
 
-// link-to-removed-page. Generated reference pages can only change in
-// smallstep/cli, so a link there is a warning.
+// Generated reference pages can only change in smallstep/cli, so a link there
+// is a warning.
 function removedPageLinks(headSite, removedPages) {
   return headSite.links
     .filter(({ url }) => removedPages.has(url))
@@ -376,8 +375,6 @@ function removedPageLinks(headSite, removedPages) {
     })
 }
 
-// link-to-non-page. Links to removed pages belong to link-to-removed-page, so
-// they are left out here.
 function linkFindings(site, removedPages = new Set()) {
   return site.links
     .filter(({ url }) => !site.pages.has(url) && !removedPages.has(url))
