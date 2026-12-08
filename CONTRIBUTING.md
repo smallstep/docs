@@ -48,7 +48,11 @@ When a pull request takes a URL away, it must also add a redirect for that URL t
 ```
 
 - `source` is the old URL: `/docs/` and the old path, with no trailing slash.
-- `destination` is a docs page that still exists. It can end in a `#fragment`.
+- `destination` is a docs page that still exists, with no trailing slash.
+  It can end in a `#fragment`.
+- If the page has no successor, redirect to the closest related page.
+  If there's none, use the nearest parent page, such as `/docs/tutorials` for a tutorial, and otherwise `/docs`.
+  Never pick an unrelated page to make the check pass.
 - Pages under `step-cli/reference` don't need a redirect.
   smallstep.com sends a removed reference URL to its nearest parent page.
 - Keep a redirect until the docs serve a page at its `source` again.
