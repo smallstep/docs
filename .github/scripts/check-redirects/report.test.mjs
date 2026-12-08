@@ -164,7 +164,9 @@ describe('rule titles in the output', () => {
     'source-is-page': 'Redirect source is also a page',
     'duplicate-source': 'Duplicate redirect source',
     'missing-file': 'Manifest path has no file',
-    'duplicate-url': 'Manifest paths share a URL'
+    'duplicate-url': 'Manifest paths share a URL',
+    'link-to-removed-page': 'Link to a page this change removes',
+    'link-to-non-page': "Link to a URL that isn't a docs page"
   }
 
   for (const [rule, title] of Object.entries(titles)) {

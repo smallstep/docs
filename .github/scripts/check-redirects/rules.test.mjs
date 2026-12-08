@@ -297,7 +297,7 @@ describe('checkRedirects', () => {
       assert.equal(violations[0].rule, 'unreadable-base-manifest')
       assert.match(
         violations[0].message,
-        /"Docs URL stops working" was skipped/
+        /"Docs URL stops working" and "Link to a page this change removes" were skipped/
       )
       assert.doesNotMatch(violations[0].message, /\bR\d/)
     })
@@ -608,6 +608,93 @@ describe('checkRedirects: manifest integrity', () => {
   })
 })
 
+describe('checkRedirects: links', () => {
+  const reference = page('/step-cli/reference/README.mdx')
+  const before = {
+    routes: [page('/README.mdx'), page('/old.mdx'), page('/new.mdx'), reference]
+  }
+  const after = {
+    routes: [page('/README.mdx'), page('/new.mdx'), reference],
+    redirects: [{ source: '/docs/old', destination: '/docs/new' }]
+  }
+  const outcome = (violations) =>
+    violations.map(
+      ({ rule, severity, introduced, file, line }) =>
+        `${rule} ${severity}${introduced ? '' : ' (base)'} ${file}:${line}`
+    )
+
+  it('link-to-removed-page: fails a link to a page the change removes, even with a redirect', () => {
+    const mdx = { 'new.mdx': '# New\n\nIt replaces [the old page](old.mdx).\n' }
+
+    const violations = checkRedirects({
+      base: revision(before, { mdx }),
+      head: revision(after, { mdx })
+    })
+
+    assert.deepEqual(outcome(violations), [
+      'link-to-removed-page error new.mdx:3'
+    ])
+    assert.match(violations[0].message, /\/docs\/old/)
+  })
+
+  it('link-to-removed-page: only warns when a generated reference page has the link', () => {
+    const mdx = { 'step-cli/reference/README.mdx': 'See [old](/docs/old).\n' }
+
+    const violations = checkRedirects({
+      base: revision(before, { mdx }),
+      head: revision(after, { mdx })
+    })
+
+    assert.deepEqual(outcome(violations), [
+      'link-to-removed-page warning step-cli/reference/README.mdx:1'
+    ])
+  })
+
+  it('link-to-non-page: warns about a new link to a URL that is not a page', () => {
+    const violations = checkRedirects({
+      base: revision(before, { mdx: { 'new.mdx': '# New\n' } }),
+      head: revision(before, {
+        mdx: { 'new.mdx': '# New\n[gone](/docs/gone)\n' }
+      })
+    })
+
+    assert.deepEqual(outcome(violations), [
+      'link-to-non-page warning new.mdx:2'
+    ])
+    assert.match(
+      violations[0].message,
+      /It may still work through a redirect on smallstep\.com; link to the page itself\.$/
+    )
+  })
+
+  it('link-to-non-page: reports a link to a non-page that is already on the base as existing', () => {
+    const mdx = { 'new.mdx': '[gone](/docs/gone)\n' }
+
+    const violations = checkRedirects({
+      base: revision(before, { mdx }),
+      head: revision(before, { mdx })
+    })
+
+    assert.deepEqual(outcome(violations), [
+      'link-to-non-page warning (base) new.mdx:1'
+    ])
+  })
+
+  it('passes links to pages', () => {
+    const mdx = {
+      'new.mdx': '[home](/docs) and [new](https://smallstep.com/docs/new/)\n'
+    }
+
+    assert.deepEqual(
+      checkRedirects({
+        base: revision(before, { mdx }),
+        head: revision(before, { mdx })
+      }),
+      []
+    )
+  })
+})
+
 describe('rule titles', () => {
   const ids = [
     'unreadable-manifest',
@@ -619,12 +706,14 @@ describe('rule titles', () => {
     'source-is-page',
     'duplicate-source',
     'missing-file',
-    'duplicate-url'
+    'duplicate-url',
+    'link-to-removed-page',
+    'link-to-non-page'
   ]
   const home = page('/README.mdx')
 
   // An unreadable head manifest is always the only finding, and an unreadable
-  // base skips removed-url, so seeing every rule takes three comparisons.
+  // base skips two rules, so seeing every rule takes three comparisons.
   const everyRule = () => [
     ...checkRedirects({
       base: revision({ routes: [home] }),
@@ -655,7 +744,8 @@ describe('rule titles', () => {
           ]
         },
         {
-          files: ['README.mdx', 'new.mdx', 'twin.mdx', 'twin/README.mdx']
+          files: ['README.mdx', 'new.mdx', 'twin.mdx', 'twin/README.mdx'],
+          mdx: { 'new.mdx': '[gone](/docs/gone)\n[nowhere](/docs/nowhere)\n' }
         }
       )
     })
