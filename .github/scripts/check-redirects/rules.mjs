@@ -202,7 +202,9 @@ function pageFindings(paths, pages, files, lines) {
           'duplicate-url',
           url,
           lines.path(paths[1]),
-          `Several manifest paths map to ${url}: ${paths.join(', ')}. Keep one.`
+          new Set(paths).size === 1
+            ? `manifest.json lists ${paths[0]} more than once. Keep one.`
+            : `Several manifest paths map to ${url}: ${paths.join(', ')}. Keep one.`
         )
       )
     }
