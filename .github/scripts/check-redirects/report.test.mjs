@@ -5,6 +5,7 @@ import { annotations, inert, plainText, summary } from './report.mjs'
 
 const violation = (overrides) => ({
   rule: 'removed-url',
+  title: 'Docs URL stops working',
   key: 'removed-url /docs/foo',
   severity: 'error',
   introduced: true,
@@ -13,30 +14,42 @@ const violation = (overrides) => ({
   ...overrides
 })
 
+const nonPage = {
+  rule: 'link-to-non-page',
+  title: "Link to a URL that isn't a docs page",
+  severity: 'warning'
+}
 const removedPage = violation()
 const newWarning = violation({
-  rule: 'link-to-non-page',
+  ...nonPage,
   key: 'link-to-non-page a.mdx /docs/gone',
-  severity: 'warning',
   file: 'a.mdx',
   line: 3,
   message: 'a.mdx links to /docs/gone, which is not a page.'
 })
 const oldWarning = violation({
-  rule: 'link-to-non-page',
+  ...nonPage,
   key: 'link-to-non-page b.mdx /docs/old',
-  severity: 'warning',
   introduced: false,
   file: 'b.mdx',
   line: 7,
   message: 'b.mdx links to /docs/old, which is not a page.'
 })
 
+// The summary escapes every ASCII punctuation mark, as CommonMark allows.
+const escaped = (text) => text.replace(/[!-/:-@[-`{-~]/g, '\\$&')
+
 describe('annotations', () => {
-  it('writes a workflow command per violation', () => {
+  it('writes a workflow command per violation, titled with its rule', () => {
     assert.deepEqual(annotations([removedPage, newWarning]), [
-      '::error file=manifest.json,title=removed-url::/docs/foo works before this change but not after it.',
-      '::warning file=a.mdx,line=3,title=link-to-non-page::a.mdx links to /docs/gone, which is not a page.'
+      '::error file=manifest.json,title=Docs URL stops working::/docs/foo works before this change but not after it.',
+      "::warning file=a.mdx,line=3,title=Link to a URL that isn't a docs page::a.mdx links to /docs/gone, which is not a page."
+    ])
+  })
+
+  it('uses the rule id when a violation has no title', () => {
+    assert.deepEqual(annotations([violation({ title: undefined })]), [
+      '::error file=manifest.json,title=removed-url::/docs/foo works before this change but not after it.'
     ])
   })
 
@@ -45,7 +58,11 @@ describe('annotations', () => {
 
     assert.deepEqual(
       lines.map((line) => line.match(/title=([^:]+)::/)[1]),
-      ['removed-url', 'link-to-non-page', 'link-to-non-page']
+      [
+        'Docs URL stops working',
+        "Link to a URL that isn't a docs page",
+        "Link to a URL that isn't a docs page"
+      ]
     )
     assert.match(lines[1], /file=a\.mdx/)
   })
@@ -57,7 +74,7 @@ describe('annotations', () => {
 
     assert.equal(
       line,
-      '::error file=a%3Ab%2Cc.mdx,title=removed-url::100%25 broken%0Asecond line%0D'
+      '::error file=a%3Ab%2Cc.mdx,title=Docs URL stops working::100%25 broken%0Asecond line%0D'
     )
   })
 })
@@ -85,12 +102,15 @@ describe('summary', () => {
     const lines = markdown.split('\n')
     assert.ok(
       lines.includes(
-        String.raw`- **link-to-non-page** a\.mdx\:3 — a\.mdx links to \/docs\/gone\, which is not a page\.`
+        String.raw`- **Link to a URL that isn\'t a docs page** ` +
+          '`link-to-non-page` ' +
+          String.raw`a\.mdx\:3 — a\.mdx links to \/docs\/gone\, which is not a page\.`
       )
     )
     assert.ok(
       lines.includes(
-        String.raw`- **removed-url** manifest\.json — \/docs\/foo works before this change but not after it\.`
+        '- **Docs URL stops working** `removed-url` ' +
+          String.raw`manifest\.json — \/docs\/foo works before this change but not after it\.`
       )
     )
   })
@@ -107,7 +127,8 @@ describe('summary', () => {
       markdown
         .split('\n')
         .includes(
-          String.raw`- **removed-url** odd\`name\.mdx — see \[here\]\(https\:\/\/evil\.example\) ⏎ \# Fake \<img src\=x\>`
+          '- **Docs URL stops working** `removed-url` ' +
+            String.raw`odd\`name\.mdx — see \[here\]\(https\:\/\/evil\.example\) ⏎ \# Fake \<img src\=x\>`
         )
     )
   })
@@ -120,10 +141,15 @@ describe('summary', () => {
 describe('plainText', () => {
   it('keeps each violation on one line', () => {
     assert.equal(
-      plainText([violation({ message: 'a\n::error::x\r\nb\u001b[31mc' })]),
+      plainText([
+        violation({
+          file: 'a\nb.mdx',
+          message: 'a\n::error::x\r\nb\u001b[31mc'
+        })
+      ]),
       [
         'Redirect check: 1 error, 0 new warnings, 0 existing warnings',
-        'error removed-url manifest.json: a ⏎ ::error::x ⏎ b\ufffd[31mc'
+        'a ⏎ b.mdx: error: Docs URL stops working [removed-url]: a ⏎ ::error::x ⏎ b\ufffd[31mc'
       ].join('\n')
     )
   })
@@ -133,9 +159,40 @@ describe('plainText', () => {
       plainText([newWarning, removedPage]),
       [
         'Redirect check: 1 error, 1 new warning, 0 existing warnings',
-        'error removed-url manifest.json: /docs/foo works before this change but not after it.',
-        'warning link-to-non-page a.mdx:3: a.mdx links to /docs/gone, which is not a page.'
+        'manifest.json: error: Docs URL stops working [removed-url]: /docs/foo works before this change but not after it.',
+        "a.mdx:3: warning: Link to a URL that isn't a docs page [link-to-non-page]: a.mdx links to /docs/gone, which is not a page."
       ].join('\n')
     )
   })
+})
+
+describe('rule titles in the output', () => {
+  const titles = {
+    'unreadable-manifest': "manifest.json can't be read",
+    'unreadable-base-manifest': "The base branch's manifest.json can't be read",
+    'removed-url': 'Docs URL stops working',
+    'redirect-entry': 'Malformed redirects list or entry',
+    'redirect-source': 'Invalid redirect source',
+    'redirect-destination': 'Invalid redirect destination',
+    'source-is-page': 'Redirect source is also a page',
+    'duplicate-source': 'Duplicate redirect source',
+    'missing-file': 'Manifest path has no file',
+    'duplicate-url': 'Manifest paths share a URL'
+  }
+
+  for (const [rule, title] of Object.entries(titles)) {
+    it(`shows ${rule} by its title and id`, () => {
+      const finding = violation({ rule, title, key: `${rule} x` })
+      const [annotation] = annotations([finding])
+      const line = plainText([finding]).split('\n')[1]
+      const markdown = summary([finding])
+
+      assert.ok(annotation.includes(`,title=${title}::`))
+      assert.ok(line.includes(`: ${title} [${rule}]: `))
+      assert.ok(markdown.includes(`- **${escaped(title)}** \`${rule}\` `))
+      for (const output of [annotation, line, markdown]) {
+        assert.doesNotMatch(output, /\bR\d/)
+      }
+    })
+  }
 })

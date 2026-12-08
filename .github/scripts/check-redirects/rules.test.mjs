@@ -116,6 +116,10 @@ describe('checkRedirects', () => {
         violation.message,
         /\{ "source": "\/docs\/foo", "destination": "\/docs\/…" \}/
       )
+      assert.match(
+        violation.message,
+        /If the page has no successor, redirect to the closest related page or a parent page\.$/
+      )
     })
 
     it('fails a removed page nested under a heading route', () => {
@@ -226,7 +230,11 @@ describe('checkRedirects', () => {
         ['warning']
       )
       assert.equal(violations[0].rule, 'unreadable-base-manifest')
-      assert.match(violations[0].message, /skipped/)
+      assert.match(
+        violations[0].message,
+        /"Docs URL stops working" was skipped/
+      )
+      assert.doesNotMatch(violations[0].message, /\bR\d/)
     })
   })
 })

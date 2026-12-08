@@ -108,7 +108,7 @@ describe('check-redirects.mjs', () => {
     assert.equal(result.status, 1)
     assert.match(
       result.stdout,
-      /^::error file=manifest\.json,title=removed-url::\/docs\/foo works before/m
+      /^::error file=manifest\.json,title=Docs URL stops working::\/docs\/foo works before/m
     )
     assert.ok(
       readFileSync(summaryFile, 'utf8').includes(
@@ -137,7 +137,7 @@ describe('check-redirects.mjs', () => {
     assert.equal(commands.length, 1)
     assert.match(
       commands[0],
-      /^::error file=manifest\.json,title=removed-url::/
+      /^::error file=manifest\.json,title=Docs URL stops working::/
     )
   })
 
@@ -215,7 +215,7 @@ describe('check-redirects.mjs', () => {
     assert.doesNotMatch(result.stdout, /^::/m)
     assert.match(
       result.stdout,
-      /^error removed-url manifest\.json: \/docs\/foo/m
+      /^manifest\.json: error: Docs URL stops working \[removed-url\]: \/docs\/foo/m
     )
   })
 
