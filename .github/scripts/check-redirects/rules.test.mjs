@@ -207,6 +207,46 @@ describe('checkRedirects', () => {
         ]
       )
     })
+
+    it('covers a sibling whose URL only starts like the reference root', () => {
+      const base = revision({
+        routes: [
+          page('/step-cli/reference/README.mdx'),
+          page('/step-cli/reference-guide.mdx')
+        ]
+      })
+      const head = revision({
+        routes: [page('/step-cli/reference/README.mdx')]
+      })
+
+      assert.deepEqual(
+        checkRedirects({ base, head }).map(({ key }) => key),
+        ['removed-url /docs/step-cli/reference-guide']
+      )
+    })
+
+    it('covers reference pages once the reference root is a redirect', () => {
+      const base = revision({
+        routes: [
+          page('/step-cli/README.mdx'),
+          {
+            ...page('/step-cli/reference/README.mdx'),
+            routes: [page('/step-cli/reference/ca/README.mdx')]
+          }
+        ]
+      })
+      const head = revision({
+        routes: [page('/step-cli/README.mdx')],
+        redirects: [
+          { source: '/docs/step-cli/reference', destination: '/docs/step-cli' }
+        ]
+      })
+
+      assert.deepEqual(
+        checkRedirects({ base, head }).map(({ key }) => key),
+        ['removed-url /docs/step-cli/reference/ca']
+      )
+    })
   })
 
   describe('an unreadable manifest', () => {
