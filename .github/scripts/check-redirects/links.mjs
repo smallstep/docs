@@ -134,7 +134,11 @@ function docsUrl(file, target, kind) {
   if (kind === 'markdown') path = renderedMarkdownUrl(file, target)
   else if (kind === 'jsx' && !target.startsWith('/')) {
     // The site leaves JSX alone, so the browser resolves it from the page URL.
-    path = new URL(target, `${SITE}${pageUrl(`/${file}`)}/`).pathname
+    const page = `${SITE}${pageUrl(`/${file}`)}/`
+    if (!URL.canParse(target, page)) return null
+    const resolved = new URL(target, page)
+    if (resolved.origin !== SITE) return null
+    path = resolved.pathname
   }
 
   // The router also serves a README page at <directory>/README, and
