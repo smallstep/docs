@@ -4,8 +4,9 @@
  * @property {Set<string>} paths - every file at the revision, relative to the repo root
  *
  * @typedef {object} Violation
- * @property {string} rule - R1 to R9b, or manifest
- * @property {string} key - the rule and what it is about, compared between head and base
+ * @property {string} rule - the rule's id, such as removed-url
+ * @property {string} title - the rule's title, such as "Docs URL stops working"
+ * @property {string} key - the rule's id and what it is about, compared between head and base
  * @property {'error' | 'warning'} severity
  * @property {boolean} introduced - false when the problem is already on the base
  * @property {string} file - where to annotate it
@@ -14,6 +15,21 @@
  */
 
 const REFERENCE_PREFIX = '/docs/step-cli/reference/'
+
+// Authors read titles in annotations and the summary. Code, tests and
+// comparison keys use the ids.
+const TITLES = Object.freeze({
+  'unreadable-manifest': "manifest.json can't be read",
+  'unreadable-base-manifest': "The base branch's manifest.json can't be read",
+  'removed-url': 'Docs URL stops working',
+  'redirect-entry': 'Malformed redirects list or entry',
+  'redirect-source': 'Invalid redirect source',
+  'redirect-destination': 'Invalid redirect destination',
+  'source-is-page': 'Redirect source is also a page',
+  'duplicate-source': 'Duplicate redirect source',
+  'missing-file': 'Manifest path has no file',
+  'duplicate-url': 'Manifest paths share a URL'
+})
 
 // smallstep.com matches a source exactly against /docs/<slug>, so a source is
 // /docs plus at least one segment with no query, fragment, empty segment,
@@ -28,13 +44,20 @@ const DESTINATION = /^\/docs(?:\/[^/?#:*(]+)*(?:#.*)?$/
  * @param {{ base: Revision, head: Revision }} revisions
  * @returns {Violation[]}
  */
-export function checkRedirects({ base, head }) {
+export function checkRedirects(revisions) {
+  return compare(revisions).map((violation) => ({
+    ...violation,
+    title: TITLES[violation.rule]
+  }))
+}
+
+function compare({ base, head }) {
   const headRead = readManifest(head.manifestText)
   if (headRead.problem) {
     return [
       {
-        rule: 'manifest',
-        key: 'manifest',
+        rule: 'unreadable-manifest',
+        key: 'unreadable-manifest',
         severity: 'error',
         introduced: true,
         file: 'manifest.json',
@@ -49,12 +72,12 @@ export function checkRedirects({ base, head }) {
   if (baseRead.problem) {
     return [
       {
-        rule: 'manifest',
-        key: 'base manifest',
+        rule: 'unreadable-base-manifest',
+        key: 'unreadable-base-manifest',
         severity: 'warning',
         introduced: false,
         file: 'manifest.json',
-        message: `The base manifest.json is unreadable (${baseRead.problem}), so R1 and R9 were skipped and every other finding is a warning.`
+        message: `The base manifest.json is unreadable (${baseRead.problem}), so R1 was skipped and every other finding is a warning.`
       },
       ...headSite.findings.map((finding) => ({
         ...finding,
@@ -145,7 +168,7 @@ function readSite(manifest, revision) {
   }
 }
 
-// R7–R8.
+// missing-file and duplicate-url.
 function pageFindings(pages, files, lines) {
   const findings = []
   for (const [url, paths] of pages) {
@@ -153,8 +176,8 @@ function pageFindings(pages, files, lines) {
       if (!files.has(path.slice(1))) {
         findings.push(
           manifestFinding(
-            'R7',
-            `R7 ${path}`,
+            'missing-file',
+            path,
             lines.path(path),
             `manifest.json lists ${path}, but the file doesn't exist.`
           )
@@ -164,8 +187,8 @@ function pageFindings(pages, files, lines) {
     if (paths.length > 1) {
       findings.push(
         manifestFinding(
-          'R8',
-          `R8 ${url}`,
+          'duplicate-url',
+          url,
           lines.path(paths[1]),
           `Several manifest paths map to ${url}: ${paths.join(', ')}. Keep one.`
         )
@@ -175,7 +198,8 @@ function pageFindings(pages, files, lines) {
   return findings
 }
 
-// R2–R6. A source works only when its entry passes R2–R4.
+// Redirect entries. A source works only when its entry passes redirect-entry,
+// redirect-source and redirect-destination.
 function readRedirects(manifest, pages, lines) {
   const findings = []
   const sources = new Set()
@@ -184,8 +208,8 @@ function readRedirects(manifest, pages, lines) {
   if (!Array.isArray(manifest.redirects)) {
     findings.push(
       manifestFinding(
-        'R2',
-        'R2 redirects',
+        'redirect-entry',
+        'redirects',
         lines.redirectsKey(),
         '`redirects` in manifest.json must be an array.'
       )
@@ -200,8 +224,8 @@ function readRedirects(manifest, pages, lines) {
       const written = JSON.stringify(entry)
       findings.push(
         manifestFinding(
-          'R2',
-          `R2 ${written}`,
+          'redirect-entry',
+          written,
           undefined,
           `Each redirect must be an object with exactly "source" and "destination", both strings: ${written}`
         )
@@ -217,8 +241,8 @@ function readRedirects(manifest, pages, lines) {
     if (!goodSource) {
       findings.push(
         manifestFinding(
-          'R3',
-          `R3 ${source}`,
+          'redirect-source',
+          source,
           line,
           `The redirect source ${source} must be /docs/ plus at least one segment, with no trailing slash, query, fragment, .mdx, ":", "*" or "(".`
         )
@@ -229,8 +253,8 @@ function readRedirects(manifest, pages, lines) {
       works = false
       findings.push(
         manifestFinding(
-          'R4',
-          `R4 ${source} ${destination}`,
+          'redirect-destination',
+          `${source} ${destination}`,
           line,
           `The redirect from ${source} goes to ${destination}, which must be /docs or a /docs/ path, optionally with a #fragment, and with no trailing slash, query, .mdx, ":", "*" or "(".`
         )
@@ -239,8 +263,8 @@ function readRedirects(manifest, pages, lines) {
       works = false
       findings.push(
         manifestFinding(
-          'R4',
-          `R4 ${source} ${destination}`,
+          'redirect-destination',
+          `${source} ${destination}`,
           line,
           `The redirect from ${source} goes to ${destination}, which isn't a docs page after this change.`
         )
@@ -251,8 +275,8 @@ function readRedirects(manifest, pages, lines) {
     if (pages.has(source)) {
       findings.push(
         manifestFinding(
-          'R5',
-          `R5 ${source}`,
+          'source-is-page',
+          source,
           line,
           `${source} is both a page and a redirect source, so the redirect hides the page. Remove the redirect or the page.`
         )
@@ -263,8 +287,8 @@ function readRedirects(manifest, pages, lines) {
         duplicated.add(source)
         findings.push(
           manifestFinding(
-            'R6',
-            `R6 ${source}`,
+            'duplicate-source',
+            source,
             line,
             `More than one redirect has the source ${source}. Keep one.`
           )
@@ -278,8 +302,14 @@ function readRedirects(manifest, pages, lines) {
   return { sources, findings }
 }
 
-function manifestFinding(rule, key, line, message) {
-  return { rule, key, file: 'manifest.json', line, message }
+function manifestFinding(rule, subject, line, message) {
+  return {
+    rule,
+    key: `${rule} ${subject}`,
+    file: 'manifest.json',
+    line,
+    message
+  }
 }
 
 const isEntry = (entry) =>
@@ -323,8 +353,8 @@ function removedUrlViolations(baseSite, headSite) {
       (url) => !headSite.working.has(url) && !url.startsWith(REFERENCE_PREFIX)
     )
     .map((url) => ({
-      rule: 'R1',
-      key: `R1 ${url}`,
+      rule: 'removed-url',
+      key: `removed-url ${url}`,
       severity: 'error',
       introduced: true,
       file: 'manifest.json',
