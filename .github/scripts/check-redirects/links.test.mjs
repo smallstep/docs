@@ -208,6 +208,13 @@ describe('docsLinks', () => {
     ['step-ca/provisioners.mdx', '/step-ca/templates.mdx', '/step-ca/templates/', '/step-ca/templates/'],
     ['step-ca/provisioners.mdx', '../README.mdx#x', '/docs/step-ca/../#x', '/docs/'],
     ['step-ca/provisioners.mdx', '../step-cli/README.mdx?os=linux#x', '/docs/step-cli?os=linux/#x', '/docs/step-cli'],
+    ['step-ca/provisioners.mdx', 'http-challenge.mdx', 'http-challenge.mdx', '/docs/step-ca/provisioners/http-challenge.mdx'],
+    ['step-ca/README.mdx', 'http-challenge.mdx#setup', 'http-challenge.mdx#setup', '/docs/step-ca/http-challenge.mdx'],
+    ['step-cli/reference/ca/README.mdx', 'https-only.md', 'https-only.md', '/docs/step-cli/reference/ca/https-only.md'],
+    ['step-ca/provisioners.mdx', 'http/README.mdx', 'http/README.mdx', '/docs/step-ca/provisioners/http/README.mdx'],
+    ['step-ca/provisioners.mdx', './http-challenge.mdx', '/docs/step-ca/http-challenge/', '/docs/step-ca/http-challenge/'],
+    ['step-ca/provisioners.mdx', 'index.html', '/docs/step-ca/index.html/', '/docs/step-ca/index.html/'],
+    ['step-ca/README.mdx', 'templates/index.html#syntax', '/docs/step-ca/templates/index.html/#syntax', '/docs/step-ca/templates/index.html/'],
   ]
 
   for (const [file, target, href, requested] of rendered) {
