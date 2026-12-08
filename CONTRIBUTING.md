@@ -64,8 +64,7 @@ To run it locally, you need Node.js 22 or later:
 node .github/scripts/check-redirects.mjs
 ```
 
-It compares your working tree with `origin/main`.
-If `origin` is your fork, add `--base upstream/main`.
+It compares your working tree with `upstream/main`, or with `origin/main` if there's no `upstream` remote.
 
 ## Practical zero trust
 

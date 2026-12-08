@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Fails a docs change that makes a docs URL stop working without a redirect.
 // Usage: node .github/scripts/check-redirects.mjs [--base <rev>] [--head <rev>]
-// --base defaults to origin/main and --head to the working tree. The check
-// compares the head with the merge base of the two.
+// --base defaults to upstream/main when that ref exists, else origin/main, and
+// --head to the working tree. The check compares the head with the merge base
+// of the two.
 
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -43,7 +44,7 @@ export function main(argv, env = process.env) {
     options = parseArgs({
       args: argv,
       options: {
-        base: { type: 'string', default: 'origin/main' },
+        base: { type: 'string' },
         head: { type: 'string' }
       }
     }).values
@@ -76,13 +77,19 @@ export function main(argv, env = process.env) {
 /**
  * Reads the base and head from git and checks them.
  *
- * @param {{ cwd: string, base: string, head?: string }} options - Git
- *   revisions. Without a head, the working tree is the head.
+ * @param {{ cwd: string, base?: string, head?: string }} options - Git
+ *   revisions. Without a base, upstream/main or origin/main is the base.
+ *   Without a head, the working tree is the head.
  * @returns {import('./check-redirects/rules.mjs').Violation[]}
  */
 export function runCheck({ cwd, base, head }) {
   const root = git(cwd, 'rev-parse', '--show-toplevel').trim()
-  const mergeBase = git(root, 'merge-base', base, head ?? 'HEAD').trim()
+  const mergeBase = git(
+    root,
+    'merge-base',
+    base ?? defaultBase(root),
+    head ?? 'HEAD'
+  ).trim()
   return checkRedirects({
     base: readCommit(root, mergeBase),
     head: head ? readCommit(root, head) : readWorkingTree(root)
@@ -124,6 +131,16 @@ export function readWorkingTree(root) {
     .split('\0')
     .filter((path) => path && existsSync(join(root, path)))
   return revision(paths, (path) => readFileSync(join(root, path), 'utf8'))
+}
+
+// In a fork checkout, origin is the fork and upstream is smallstep/docs.
+function defaultBase(root) {
+  try {
+    git(root, 'rev-parse', '--verify', '--quiet', 'refs/remotes/upstream/main')
+    return 'upstream/main'
+  } catch {
+    return 'origin/main'
+  }
 }
 
 function revision(paths, read) {
