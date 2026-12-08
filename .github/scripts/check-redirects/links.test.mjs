@@ -135,6 +135,7 @@ describe('docsLinks', () => {
       '[mail](mailto:support@smallstep.com)',
       '[other](https://example.com/docs/step-ca)',
       '[plain http](http://smallstep.com/docs/old)',
+      '[upper scheme](HTTPS://smallstep.com/docs/step-ca)',
       '[anchor](#install)',
       '<a href="chrome://settings">settings</a>',
       '[sheet](https://smallstep.com/docs/sheet.pdf)',
@@ -142,6 +143,21 @@ describe('docsLinks', () => {
     ].join('\n')
 
     assert.deepEqual(links('step-ca/README.mdx', text), [])
+  })
+
+  it('reads an href to smallstep.com as a browser does, whatever the case or port', () => {
+    const text = [
+      '<a href="HTTPS://smallstep.com/docs/step-ca/templates">scheme</a>',
+      '<a href="https://SMALLSTEP.com/docs/step-ca/templates">host</a>',
+      '<a href="https://smallstep.com:443/docs/step-ca/templates">port</a>',
+      '<a href="http://smallstep.com/docs/old">plain http</a>'
+    ].join('\n')
+
+    assert.deepEqual(links('step-ca/README.mdx', text), [
+      '1 /docs/step-ca/templates',
+      '2 /docs/step-ca/templates',
+      '3 /docs/step-ca/templates'
+    ])
   })
 
   it('skips a fence indented inside a list item', () => {
@@ -256,6 +272,9 @@ describe('docsLinks', () => {
     ['step-ca/provisioners.mdx', './http-challenge.mdx', '/docs/step-ca/http-challenge/', '/docs/step-ca/http-challenge/'],
     ['step-ca/provisioners.mdx', 'index.html', '/docs/step-ca/index.html/', '/docs/step-ca/index.html/'],
     ['step-ca/README.mdx', 'templates/index.html#syntax', '/docs/step-ca/templates/index.html/#syntax', '/docs/step-ca/templates/index.html/'],
+    ['step-ca/provisioners.mdx', 'https://SMALLSTEP.com/docs/step-ca/templates', 'https://SMALLSTEP.com/docs/step-ca/templates', '/docs/step-ca/templates'],
+    ['step-ca/provisioners.mdx', 'https://smallstep.com:443/docs/step-ca/templates', 'https://smallstep.com:443/docs/step-ca/templates', '/docs/step-ca/templates'],
+    ['step-ca/provisioners.mdx', 'http://smallstep.com/docs/step-ca/templates', 'http://smallstep.com/docs/step-ca/templates', 'http://smallstep.com/docs/step-ca/templates'],
   ]
 
   for (const [file, target, href, requested] of rendered) {
