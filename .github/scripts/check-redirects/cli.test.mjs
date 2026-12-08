@@ -72,6 +72,8 @@ const runnerLines = (result) => {
   return lines
 }
 
+const firstLine = (result) => result.stdout.split('\n')[0]
+
 const run = (dir, args, env = {}, script = CLI) =>
   spawnSync(process.execPath, [script, ...args], {
     cwd: dir,
@@ -205,6 +207,10 @@ describe('check-redirects.mjs', () => {
       const result = run(dir, [])
 
       assert.equal(result.status, 0)
+      assert.equal(
+        firstLine(result),
+        `Base: upstream/main (merge base ${git(dir, 'rev-parse', 'HEAD').trim()})`
+      )
       assert.match(result.stdout, /0 errors/)
     })
 
@@ -215,6 +221,10 @@ describe('check-redirects.mjs', () => {
       const result = run(dir, [])
 
       assert.equal(result.status, 1)
+      assert.equal(
+        firstLine(result),
+        `Base: origin/main (merge base ${git(dir, 'rev-parse', 'origin/main').trim()})`
+      )
       assert.match(result.stdout, /\[removed-url\]: \/docs\/foo/)
     })
   })
@@ -244,6 +254,10 @@ describe('check-redirects.mjs', () => {
     const result = run(dir, ['--base', 'main'])
 
     assert.doesNotMatch(result.stdout, /^::/m)
+    assert.equal(
+      firstLine(result),
+      `Base: main (merge base ${git(dir, 'rev-parse', 'main').trim()})`
+    )
     assert.match(
       result.stdout,
       /^manifest\.json: error: Docs URL stops working \[removed-url\]: \/docs\/foo/m
