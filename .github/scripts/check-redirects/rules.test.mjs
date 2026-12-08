@@ -185,6 +185,29 @@ describe('checkRedirects', () => {
       assert.equal(violations[0].rule, 'removed-url')
       assert.match(violations[0].message, /\/docs\/step-cli\/reference /)
     })
+
+    it('covers reference pages once the reference root is gone', () => {
+      const base = revision({
+        routes: [
+          page('/step-cli/README.mdx'),
+          {
+            ...page('/step-cli/reference/README.mdx'),
+            routes: [page('/step-cli/reference/ca/README.mdx')]
+          }
+        ]
+      })
+      const head = revision({ routes: [page('/step-cli/README.mdx')] })
+
+      assert.deepEqual(
+        checkRedirects({ base, head })
+          .map(({ key }) => key)
+          .sort(),
+        [
+          'removed-url /docs/step-cli/reference',
+          'removed-url /docs/step-cli/reference/ca'
+        ]
+      )
+    })
   })
 
   describe('an unreadable manifest', () => {
