@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -84,8 +85,8 @@ const commandLines = (output) => {
   return commands
 }
 
-const run = (dir, args, env = {}) =>
-  spawnSync(process.execPath, [CLI, ...args], {
+const run = (dir, args, env = {}, script = CLI) =>
+  spawnSync(process.execPath, [script, ...args], {
     cwd: dir,
     encoding: 'utf8',
     env: { ...process.env, GITHUB_ACTIONS: '', GITHUB_STEP_SUMMARY: '', ...env }
@@ -218,6 +219,24 @@ describe('check-redirects.mjs', () => {
       /^manifest\.json: error: Docs URL stops working \[removed-url\]: \/docs\/foo/m
     )
   })
+
+  it(
+    'runs when started through a symlink',
+    { skip: process.platform === 'win32' },
+    () => {
+      const dir = repo(twoPages)
+      write(dir, { 'manifest.json': manifest('/bar.mdx') })
+      const linkDir = mkdtempSync(join(tmpdir(), 'check-redirects-link-'))
+      directories.push(linkDir)
+      const link = join(linkDir, 'check-redirects.mjs')
+      symlinkSync(CLI, link)
+
+      const result = run(dir, ['--base', 'main'], {}, link)
+
+      assert.equal(result.status, 1)
+      assert.match(result.stdout, /\[removed-url\]: \/docs\/foo/)
+    }
+  )
 
   it('exits 2 when a revision does not exist', () => {
     const dir = repo(twoPages)
