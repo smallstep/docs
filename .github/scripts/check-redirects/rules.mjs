@@ -32,11 +32,13 @@ const TITLES = Object.freeze({
 })
 
 // smallstep.com matches a source exactly against /docs/<slug>, so a source is
-// /docs plus at least one segment with no query, fragment, empty segment,
-// trailing slash or pattern syntax. A destination may be /docs itself and may
-// end in a fragment.
-const SOURCE = /^\/docs(?:\/[^/?#:*(]+)+$/
-const DESTINATION = /^\/docs(?:\/[^/?#:*(]+)*(?:#.*)?$/
+// /docs plus at least one segment. Segments and fragments use only unreserved
+// URL characters, so the site never encodes or resolves them. A destination
+// may be /docs itself and may end in a fragment.
+const SOURCE = /^\/docs(?:\/(?!\.\.?(?:\/|$))[A-Za-z0-9._~-]+)+$/
+const DESTINATION =
+  /^\/docs(?:\/(?!\.\.?(?:[/#]|$))[A-Za-z0-9._~-]+)*(?:#[A-Za-z0-9._~-]+)?$/
+const ALLOWED = '"A-Z", "a-z", "0-9", ".", "_", "~" and "-"'
 
 /**
  * Compares a PR's head with its base.
@@ -254,7 +256,7 @@ function readRedirects(manifest, pages, lines) {
           'redirect-source',
           source,
           line,
-          `The redirect source ${source} must be /docs/ plus at least one segment, with no trailing slash, query, fragment, .mdx, ":", "*" or "(".`
+          `The redirect source ${source} must be /docs/ plus at least one segment, with no trailing slash and no .mdx. Each segment may use only ${ALLOWED}, and can't be "." or "..".`
         )
       )
     }
@@ -266,7 +268,7 @@ function readRedirects(manifest, pages, lines) {
           'redirect-destination',
           `${source} ${destination}`,
           line,
-          `The redirect from ${source} goes to ${destination}, which must be /docs or a /docs/ path, optionally with a #fragment, and with no trailing slash, query, .mdx, ":", "*" or "(".`
+          `The redirect from ${source} goes to ${destination}, which must be /docs or a /docs/ path, optionally with a #fragment, and with no trailing slash and no .mdx. Each segment and the fragment may use only ${ALLOWED}, and a segment can't be "." or "..".`
         )
       )
     } else if (!pages.has(destination.replace(/#.*$/, ''))) {
