@@ -5,7 +5,13 @@
 // working tree. The check compares the head with the merge base of the two.
 
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, existsSync, readFileSync, realpathSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  realpathSync,
+  statSync
+} from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -146,7 +152,10 @@ export function readWorkingTree(root) {
   )
     .split('\0')
     .filter((path) => path && existsSync(join(root, path)))
-  return revision(paths, (path) => readFileSync(join(root, path), 'utf8'))
+  return revision(paths, (path) => {
+    const file = join(root, path)
+    return statSync(file).isFile() ? readFileSync(file, 'utf8') : undefined
+  })
 }
 
 // In a fork checkout, origin is the fork and upstream is smallstep/docs.
@@ -168,6 +177,7 @@ function revision(paths, read) {
       [...files]
         .filter((path) => path.endsWith('.mdx'))
         .map((path) => [path, read(path)])
+        .filter(([, text]) => text !== undefined)
     )
   }
 }
