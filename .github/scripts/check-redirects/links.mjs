@@ -45,7 +45,7 @@ export function pageUrl(path) {
 export function docsLinks(file, text) {
   const links = []
   let fence = null
-  for (const [index, line] of text.split('\n').entries()) {
+  for (const [index, line] of text.split(/\r?\n/).entries()) {
     const marker = line.match(FENCE)
     if (fence) {
       if (isClosingFence(marker, fence)) fence = null
