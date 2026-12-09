@@ -1,0 +1,37 @@
+name: Check redirects
+
+# There is no paths filter, because a required check skipped by one never
+# reports. `edited` runs it again when the base branch changes.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-redirects-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check-redirects:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # The check compares HEAD with HEAD^1, which is the base branch only when
+      # HEAD is the merge commit actions/checkout makes for a pull request.
+      - name: Require the merge commit
+        run: |
+          if ! git rev-parse --verify --quiet 'HEAD^2' > /dev/null; then
+            echo "::error::HEAD isn't the pull request's merge commit, so HEAD^1 isn't the base branch."
+            exit 1
+          fi
+      - name: Check redirects
+        run: node .github/scripts/check-redirects.mjs --base 'HEAD^1' --head HEAD

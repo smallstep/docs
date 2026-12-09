@@ -33,6 +33,42 @@ Issues and pull requests are welcome!
 
 Everything under `src/pages/docs/step-cli/reference` is auto-generated whenever we release a new version of `step`. To make a change to the CLI reference, you'll have to make the edit in [smallstep/cli](https://github.com/smallstep/cli) and make a PR over there. The reference docs are embedded in the source files under the `command` folder in that repo.
 
+## Removing, renaming, or moving a page
+
+Other sites, search engines, and the Smallstep product link to docs URLs.
+When a pull request takes a URL away, it must also add a redirect for that URL to `redirects` in [`manifest.json`](manifest.json):
+
+```json
+"redirects": [
+  {
+    "source": "/docs/tutorials/old-page",
+    "destination": "/docs/tutorials/new-page"
+  }
+]
+```
+
+- `source` is the old URL: `/docs/` and the old path, with no trailing slash.
+- `destination` is a docs page that still exists, with no trailing slash.
+  It can end in a `#fragment`.
+- If the page has no successor, redirect to the closest related page.
+  If there's none, use the nearest parent page, such as `/docs/tutorials` for a tutorial, and otherwise `/docs`.
+  Never pick an unrelated page to make the check pass.
+- Pages under `step-cli/reference` don't need a redirect while the reference root, `/docs/step-cli/reference`, is still a page.
+  smallstep.com sends a removed reference URL to its nearest parent page.
+  If you remove or redirect the reference root, every removed reference page needs a redirect.
+- Keep a redirect until the docs serve a page at its `source` again.
+
+The `check-redirects` pull request check enforces these rules.
+To run it locally, you need Node.js 22 or later:
+
+```bash
+node .github/scripts/check-redirects.mjs
+```
+
+It compares your working tree with the merge base of `HEAD` and `upstream/main`.
+If the ref `refs/remotes/upstream/main` doesn't exist, it uses `origin/main` instead.
+The first line of the output names the base and the merge base commit.
+
 ## Practical zero trust
 
 The Practical Zero Trust articles are a bit different.
