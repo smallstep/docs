@@ -1,7 +1,13 @@
+import { docsLinks, pageUrl } from './links.mjs'
+
+export { pageUrl }
+
 /**
  * @typedef {object} Revision
  * @property {string | null} manifestText - manifest.json, or null when it is missing
  * @property {Set<string>} paths - every file at the revision, relative to the repo root
+ * @property {Map<string, string>} mdx - the text of every .mdx file, by path;
+ *   a submodule or directory named *.mdx has none
  *
  * @typedef {object} Violation
  * @property {string} rule - the rule's id, such as removed-url
@@ -16,6 +22,8 @@
 
 const REFERENCE_ROOT = '/docs/step-cli/reference'
 
+const WARNING_RULES = new Set(['link-to-non-page'])
+
 const TITLES = Object.freeze({
   'unreadable-manifest': "manifest.json can't be read",
   'unreadable-base-manifest': "The base branch's manifest.json can't be read",
@@ -26,7 +34,9 @@ const TITLES = Object.freeze({
   'source-is-page': 'Redirect source is also a page',
   'duplicate-source': 'Duplicate redirect source',
   'missing-file': 'Manifest path has no file',
-  'duplicate-url': 'Manifest paths share a URL'
+  'duplicate-url': 'Manifest paths share a URL',
+  'link-to-removed-page': 'Link to a page this change removes',
+  'link-to-non-page': "Link to a URL that isn't a docs page"
 })
 
 // smallstep.com matches a source exactly against /docs/<slug>, so a source is
@@ -77,9 +87,9 @@ function compare({ base, head }) {
         severity: 'warning',
         introduced: false,
         file: 'manifest.json',
-        message: `The base manifest.json is unreadable (${baseRead.problem}), so "${TITLES['removed-url']}" was skipped and every other finding is a warning.`
+        message: `The base manifest.json is unreadable (${baseRead.problem}), so "${TITLES['removed-url']}" and "${TITLES['link-to-removed-page']}" were skipped and every other finding is a warning.`
       },
-      ...headSite.findings.map((finding) => ({
+      ...[...headSite.findings, ...linkFindings(headSite)].map((finding) => ({
         ...finding,
         severity: 'warning',
         introduced: false
@@ -87,18 +97,29 @@ function compare({ base, head }) {
     ]
   }
   const baseSite = readSite(baseRead.manifest, base)
-  const onBase = new Set(baseSite.findings.map(({ key }) => key))
+  const onBase = new Set(
+    [...baseSite.findings, ...linkFindings(baseSite)].map(({ key }) => key)
+  )
+  const removedPages = new Set(
+    [...baseSite.pages.keys()].filter((url) => !headSite.pages.has(url))
+  )
 
   return [
     ...removedUrlViolations(baseSite, headSite),
-    ...headSite.findings.map((finding) => {
-      const introduced = !onBase.has(finding.key)
-      return {
-        ...finding,
-        severity: introduced ? 'error' : 'warning',
-        introduced
+    ...removedPageLinks(headSite, removedPages),
+    ...[...headSite.findings, ...linkFindings(headSite, removedPages)].map(
+      (finding) => {
+        const introduced = !onBase.has(finding.key)
+        return {
+          ...finding,
+          severity:
+            introduced && !WARNING_RULES.has(finding.rule)
+              ? 'error'
+              : 'warning',
+          introduced
+        }
       }
-    })
+    )
   ]
 }
 
@@ -133,25 +154,6 @@ export function readManifest(text) {
   return problem ? { problem } : { manifest }
 }
 
-/**
- * The URL smallstep.com serves a manifest path at, as its convertPathToSlug
- * maps it.
- *
- * @param {string} path - A manifest path such as /step-ca/README.mdx
- * @returns {string} A URL without a trailing slash
- *
- * @example
- * pageUrl('/step-ca/README.mdx') // => '/docs/step-ca'
- */
-export function pageUrl(path) {
-  const segments = path
-    .replace(/\.mdx$/, '')
-    .replace(/^\//, '')
-    .split('/')
-    .filter((segment) => segment !== 'README')
-  return ['/docs', ...segments].join('/')
-}
-
 // What one revision serves, and the problems it has on its own. Findings get
 // their severity once the head is compared with the base.
 function readSite(manifest, revision) {
@@ -162,6 +164,9 @@ function readSite(manifest, revision) {
   return {
     pages,
     working: new Set([...pages.keys(), ...redirects.sources]),
+    links: [...revision.mdx].flatMap(([file, text]) =>
+      docsLinks(file, text).map((link) => ({ file, ...link }))
+    ),
     findings: [
       ...redirects.findings,
       ...pageFindings(paths, pages, revision.paths, lines)
@@ -348,6 +353,39 @@ function lineFinder(text) {
         (redirectsKey() ?? 1) - 1
       )
   }
+}
+
+// Generated reference pages can only change in smallstep/cli, so a link there
+// is a warning.
+function removedPageLinks(headSite, removedPages) {
+  return headSite.links
+    .filter(({ url }) => removedPages.has(url))
+    .map(({ file, line, url }) => {
+      const generated = file.startsWith('step-cli/reference/')
+      return {
+        rule: 'link-to-removed-page',
+        key: `link-to-removed-page ${file} ${url}`,
+        severity: generated ? 'warning' : 'error',
+        introduced: true,
+        file,
+        line,
+        message: generated
+          ? `${file} links to ${url}, which this change removes. The file is generated by smallstep/cli, so the link has to change there.`
+          : `${file} links to ${url}, which this change removes. Point the link at the page that replaces it.`
+      }
+    })
+}
+
+function linkFindings(site, removedPages = new Set()) {
+  return site.links
+    .filter(({ url }) => !site.pages.has(url) && !removedPages.has(url))
+    .map(({ file, line, url }) => ({
+      rule: 'link-to-non-page',
+      key: `link-to-non-page ${file} ${url}`,
+      file,
+      line,
+      message: `${file} links to ${url}, which isn't a docs page. It may still work through a redirect on smallstep.com; link to the page itself.`
+    }))
 }
 
 // smallstep.com sends a dead reference URL to its nearest parent page. Only

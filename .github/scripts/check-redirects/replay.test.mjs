@@ -52,19 +52,38 @@ describe('replays of docs history', () => {
   })
 
   // step-travis-ci pushed this straight to main and removed ten beta/ca
-  // reference pages. Removed reference pages need no redirect.
-  it('passes a step-ci push that removed only reference pages', (t) => {
+  // reference pages. Removed reference pages need no redirect, but a
+  // hand-written page that links to one has to change.
+  it('fails a step-ci push only for a hand-written link to a page it removed', (t) => {
     const violations = replay(t, '5184bd81^1', '5184bd81')
     if (!violations) return
 
-    assert.deepEqual(violations, [])
+    assert.deepEqual(errorKeys(violations), [
+      'link-to-removed-page certificate-manager/kubernetes-tls/kubernetes-step-issuer.mdx /docs/step-cli/reference/beta/ca/provisioner/add'
+    ])
+    assert.equal(
+      violations.find(({ severity }) => severity === 'error').line,
+      31
+    )
   })
 
-  it('finds nothing on main', (t) => {
+  it('finds no errors on main, and exactly the three known links to non-pages', (t) => {
     const violations = replay(t, '247185f', '247185f')
     if (!violations) return
 
-    assert.deepEqual(violations, [])
+    assert.deepEqual(
+      violations
+        .map(
+          ({ rule, severity, file, line }) =>
+            `${rule} ${severity} ${file}:${line}`
+        )
+        .sort(),
+      [
+        'link-to-non-page warning certificate-manager/kubernetes-tls/kubernetes-step-issuer.mdx:32',
+        'link-to-non-page warning step-ca/certificate-authority-server-production.mdx:837',
+        'link-to-non-page warning tutorials/protect-wired-networks.mdx:30'
+      ]
+    )
   })
 
   it('fails PR #493 for exactly the tutorial it removed', (t) => {

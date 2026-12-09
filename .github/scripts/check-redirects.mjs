@@ -5,7 +5,13 @@
 // working tree. The check compares the head with the merge base of the two.
 
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, existsSync, readFileSync, realpathSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  realpathSync,
+  statSync
+} from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -21,7 +27,7 @@ import { checkRedirects } from './check-redirects/rules.mjs'
 const USAGE =
   'Usage: node .github/scripts/check-redirects.mjs [--base <rev>] [--head <rev>]'
 
-// Room for a revision's file list and manifest.json.
+// manifest.json and every .mdx file of a revision in one read.
 const MAX_BUFFER = 512 * 1024 * 1024
 
 /**
@@ -103,7 +109,7 @@ export function runCheck({ cwd, base, head }) {
 }
 
 /**
- * Reads a commit's file list and its manifest.
+ * Reads a commit's file list, its manifest and its .mdx files.
  *
  * @param {string} root - The repository's top level
  * @param {string} rev - Any git revision
@@ -111,11 +117,21 @@ export function runCheck({ cwd, base, head }) {
  */
 export function readCommit(root, rev) {
   const commit = git(root, 'rev-parse', '--verify', `${rev}^{commit}`).trim()
-  const paths = git(root, 'ls-tree', '-r', '-z', '--name-only', commit)
+  const entries = git(root, 'ls-tree', '-r', '-z', '--full-tree', commit)
     .split('\0')
     .filter(Boolean)
-  return revision(paths, (path) =>
-    git(root, 'cat-file', 'blob', `${commit}:${path}`)
+    .map(treeEntry)
+  const wanted = entries.filter(
+    ({ type, path }) => type === 'blob' && isRead(path)
+  )
+  const texts = catFile(
+    root,
+    wanted.map(({ oid }) => oid)
+  )
+  const byPath = new Map(wanted.map(({ path }, index) => [path, texts[index]]))
+  return revision(
+    entries.map(({ path }) => path),
+    (path) => byPath.get(path)
   )
 }
 
@@ -136,7 +152,10 @@ export function readWorkingTree(root) {
   )
     .split('\0')
     .filter((path) => path && existsSync(join(root, path)))
-  return revision(paths, (path) => readFileSync(join(root, path), 'utf8'))
+  return revision(paths, (path) => {
+    const file = join(root, path)
+    return statSync(file).isFile() ? readFileSync(file, 'utf8') : undefined
+  })
 }
 
 // In a fork checkout, origin is the fork and upstream is smallstep/docs.
@@ -153,8 +172,55 @@ function revision(paths, read) {
   const files = new Set(paths)
   return {
     manifestText: files.has('manifest.json') ? read('manifest.json') : null,
-    paths: files
+    paths: files,
+    mdx: new Map(
+      [...files]
+        .filter((path) => path.endsWith('.mdx'))
+        .map((path) => [path, read(path)])
+        .filter(([, text]) => text !== undefined)
+    )
   }
+}
+
+const isRead = (path) => path === 'manifest.json' || path.endsWith('.mdx')
+
+// "<mode> <type> <oid>\t<path>". The path is stored as is and may contain a
+// newline, so contents are requested by object id, never by path.
+function treeEntry(entry) {
+  const tab = entry.indexOf('\t')
+  const [, type, oid] = entry.slice(0, tab).split(' ')
+  return { type, oid, path: entry.slice(tab + 1) }
+}
+
+// One git process per revision instead of one per file. Each answer must match
+// its request, so no file can be handed another file's contents.
+function catFile(root, oids) {
+  if (oids.length === 0) return []
+  const output = execFileSync('git', ['cat-file', '--batch'], {
+    cwd: root,
+    input: oids.join('\n') + '\n',
+    maxBuffer: MAX_BUFFER,
+    stdio: ['pipe', 'pipe', 'pipe']
+  })
+
+  const texts = []
+  let offset = 0
+  for (const oid of oids) {
+    const headerEnd = output.indexOf(0x0a, offset)
+    const [answer, type, size] = output
+      .toString('utf8', offset, headerEnd)
+      .split(' ')
+    if (answer !== oid || type !== 'blob' || !/^\d+$/.test(size)) {
+      throw new Error(`git cat-file didn't return blob ${oid}`)
+    }
+    offset = headerEnd + 1
+    texts.push(output.toString('utf8', offset, offset + Number(size)))
+    offset += Number(size) + 1
+  }
+  if (offset !== output.length) {
+    throw new Error('git cat-file returned more than was requested')
+  }
+  return texts
 }
 
 function git(cwd, ...args) {
