@@ -316,21 +316,21 @@ Each check validates a specific aspect of the agent's functionality. A **PASS** 
 
 **Common failure reasons:**
 - PKCS#11 server not running
-- `P11_KIT_SERVER_ADDRESS` environment variable not set correctly
 - p11-kit not installed or configured
+- On p11-kit earlier than 0.25.6: `P11_KIT_SERVER_ADDRESS` environment variable not set correctly
 
 **Troubleshooting steps:**
 1. Verify the PKCS#11 socket exists:
    ```bash
    ls -l /run/step-agent/step-agent-pkcs11.sock
    ```
-2. Check the environment variable:
+2. Make sure that p11-kit loads the agent's module. The output must show the `step-agent` module and its `Endpoints` token:
+   ```bash
+   p11-kit list-modules
+   ```
+3. On p11-kit earlier than 0.25.6 only, check the environment variable:
    ```bash
    echo $P11_KIT_SERVER_ADDRESS
-   ```
-3. Test PKCS#11 manually:
-   ```bash
-   pkcs11-tool --module /usr/lib/x86_64-linux-gnu/pkcs11/p11-kit-client.so --list-slots
    ```
 4. See [PKCS#11 Support](./smallstep-agent.mdx#pkcs11-support) for configuration details
 
@@ -475,27 +475,37 @@ This outputs check results in JSON format:
 
 The agent produces a log file or journal entries in systemd, depending on how it is installed and run. Start there.
 
-You can also use tools like `pkcs11-tool` to enumerate the slots exposed by the PKCS#11 server:
+On Linux, list the modules that p11-kit loads. The output must show the `step-agent` module with its `Endpoints` and `Issuers` tokens:
 
 ```bash
-pkcs11-tool --module /usr/lib/x86_64-linux-gnu/pkcs11/p11-kit-client.so \
-         --list-slots
+p11-kit list-modules
 ```
 
-The location of `p11-kit-client.so` may vary by distribution.
+Then list the modules that NSS loads for Google Chrome. With p11-kit 0.25.6 or later, the `p11-kit-proxy` module must show the same tokens:
+
+```bash
+modutil -dbdir ~/.pki/nssdb -list
+```
 
 **Solutions:**
-1. Verify PKCS#11 socket exists and is accessible
-2. Set environment variable correctly:
+1. Verify PKCS#11 socket exists and is accessible:
+   ```bash
+   ls -l /run/step-agent/step-agent-pkcs11.sock
+   ```
+2. If `p11-kit list-modules` does not show the `step-agent` module on Fedora, RHEL, or Enterprise Linux, make sure that `/usr/lib64/pkcs11/p11-kit-client.so` is installed. Agent packages earlier than v0.71.0 do not install it on current releases of these distributions. Upgrade the agent, or run `sudo dnf install p11-kit-client`.
+3. If p11-kit shows the tokens but a browser does not, make sure that the browser configuration agrees with your p11-kit version and distribution. See [Web browsers](./smallstep-agent.mdx#web-browsers). With p11-kit 0.25.6 or later, this path requires Smallstep agent v0.72.0 or later.
+4. On p11-kit earlier than 0.25.6 only, set the environment variable correctly:
    ```bash
    export P11_KIT_SERVER_ADDRESS=unix:path=/run/step-agent/step-agent-pkcs11.sock
    ```
-3. Install p11-kit if not present
-4. Test with `pkcs11-tool --list-slots`
-5. See [PKCS#11 configuration guide](./smallstep-agent.mdx#pkcs11-support)
-6. See the [p11-kit documentation](https://p11-glue.github.io/p11-glue/p11-kit/manual/) for general PKCS#11 reference
+5. On Ubuntu, do not use the Firefox snap. Its AppArmor profile blocks access to the agent. Use the Firefox `.deb` package from Mozilla.
+6. Install p11-kit if not present
+7. See [PKCS#11 configuration guide](./smallstep-agent.mdx#pkcs11-support)
+8. See the [p11-kit documentation](https://p11-glue.github.io/p11-glue/p11-kit/manual/) for general PKCS#11 reference
 
 ##### Recovering from a failed `modutil` add
+
+This procedure applies only when you add `p11-kit-client.so` directly, which is necessary on p11-kit earlier than 0.25.6. It does not apply to `p11-kit-proxy.so`.
 
 If you ran `modutil -add` before exporting `P11_KIT_SERVER_ADDRESS` (see [PKCS#11 support](./smallstep-agent.mdx#pkcs11-support)), the add can fail or register a broken module, because `modutil` loads `p11-kit-client.so` as it adds it and the client library cannot initialize without a reachable agent socket. To recover:
 
