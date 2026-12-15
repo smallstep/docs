@@ -1,5 +1,5 @@
 ---
-updated_at: October 13, 2026
+updated_at: December 10, 2026
 title: Protect GitHub with SSH Certificates
 html_title: Protect GitHub Repositories with Hardware-Bound SSH Certificates
 description: Authenticate to GitHub with short-lived SSH certificates backed by your device's TPM or Secure Enclave, issued and managed by the Smallstep Agent.
@@ -94,11 +94,48 @@ Then add the GitHub username attribute:
       with their GitHub usernames populated.
       It may take a few minutes for changes to sync.
 
-### Google Workspace and Microsoft Entra ID
+### Google Workspace
 
-User sync is available for [Google Workspace](./sync-google-workspace-users-to-smallstep.mdx)
-and [Entra ID](./sync-entra-id-users-to-smallstep.mdx).
-For help mapping a GitHub username attribute from these providers,
+First, [sync Google Workspace users to Smallstep](./sync-google-workspace-users-to-smallstep.mdx), if you haven't already.
+
+<Alert severity="warning" mb={4}>
+  <div>
+    Smallstep reads GitHub usernames from Google Workspace only when SSH is enabled on your directory,
+    and Smallstep has to switch that on for you.
+    <a href="https://support.smallstep.com/en/contact-us">Contact us</a> to enable SSH on your directory before you sync.
+  </div>
+</Alert>
+
+Then add the GitHub username attribute:
+
+1. **Create the custom attribute:**
+    - In the Google Admin console, go to **Directory** → **Users**
+    - Click **More options** → **Manage custom attributes**
+    - Add a custom attribute category with these details. The names are case-sensitive, so enter them exactly as shown:
+        - **Category:** `smallstep` (all lowercase)
+        - **Custom field name:** `githubUsername`
+        - **Info type:** Text
+        - **No. of values:** Single Value
+    - Save the category
+
+    <Alert severity="warning" mb={4}>
+      <div>
+        The field must be <b>Single Value</b>. A multi-value field stops any user who has it filled in from syncing.
+      </div>
+    </Alert>
+2. **Populate GitHub usernames:**
+    - Go to **Directory** → **Users** and open each user's profile
+    - In the **smallstep** section, enter their GitHub username (their GitHub handle, not their email address)
+      in the **githubUsername** field
+    - Save the user
+3. **Verify synchronization:**
+    - Smallstep syncs the directory periodically, so allow about 20 minutes for changes to appear
+    - In your Smallstep dashboard, go to **Users** and verify that your users have their GitHub usernames populated
+
+### Microsoft Entra ID
+
+User sync is available for [Entra ID](./sync-entra-id-users-to-smallstep.mdx).
+For help mapping a GitHub username attribute from Entra ID,
 [contact us](https://support.smallstep.com/en/contact-us).
 
 # Step 1: Configure credential issuance
