@@ -168,7 +168,6 @@ If unset, default is EC.
 - **ML-DSA-65**: Create an ML-DSA key pair using the **ML-DSA-65** parameter set.
 
 - **ML-DSA-87**: Create an ML-DSA key pair using the **ML-DSA-87** parameter set.
-  
 
 **--crv**=`curve`, **--curve**=`curve`
 The elliptic `curve` to use for EC and OKP key types. Corresponds
@@ -186,8 +185,8 @@ unset, default is P-256 for EC keys and Ed25519 for OKP keys.
 - **Ed25519**: Ed25519 Curve
 
 **--size**=`size`
-The `size` (in bits) of the key for RSA and oct key types. RSA keys require a
-minimum key size of 2048 bits. If unset, default is 2048 bits for RSA keys and 128 bits for oct keys.
+The `size` (in bits) of the key for RSA key types. RSA keys require a
+minimum key size of 2048 bits. If unset, default is 2048 bits for RSA keys.
 
 **--comment**=`value`
 The comment used when adding the certificate to an agent. Defaults to the subject if not provided.

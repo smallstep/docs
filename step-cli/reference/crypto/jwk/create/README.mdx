@@ -50,16 +50,20 @@ If unset, default is EC.
 
 - **EC**: Create an **elliptic curve** keypair
 
-- **oct**: Create a **symmetric key** (octet stream)
+- **RSA**: Create an **RSA** keypair
 
 - **OKP**: Create an octet key pair (for **"Ed25519"** curve)
 
-- **RSA**: Create an **RSA** keypair
+- **AKP**: Create an **ML-DSA-44**, **ML-DSA-65**, or **ML-DSA-87** keypair
+
+- **oct**: Create a **symmetric key** (octet stream)
 
 
 **--size**=`size`
-The `size` (in bits) of the key for RSA and oct key types. RSA keys require a
-minimum key size of 2048 bits. If unset, default is 2048 bits for RSA keys and 128 bits for oct keys.
+The `size` of the key for RSA and oct key types, in bits for RSA keys and in
+bytes for oct keys. RSA keys require a minimum key size of 2048 bits. If unset,
+default is 2048 bits for RSA keys. For oct keys, default is the size required
+by the algorithm, or 32 bytes if the algorithm does not define one.
 
 **--crv**=`curve`, **--curve**=`curve`
 The elliptic `curve` to use for EC and OKP key types. Corresponds
@@ -86,14 +90,15 @@ depends on the key use, key type, and curve (for EC and OKP keys). Defaults are:
   | EC       | sig | P-256   | ES256             |
   | EC       | sig | P-384   | ES384             |
   | EC       | sig | P-521   | ES512             |
-  | oct      | sig | N/A     | HS256             |
   | RSA      | sig | N/A     | RS256             |
   | OKP      | sig | Ed25519 | EdDSA             |
+  | AKP      | sig | N/A     | ML-DSA-44         |
+  | oct      | sig | N/A     | HS256             |
   | EC       | enc | P-256   | ECDH-ES           |
   | EC       | enc | P-384   | ECDH-ES           |
   | EC       | enc | P-521   | ECDH-ES           |
-  | oct      | enc | N/A     | A256GCMKW         |
   | RSA      | enc | N/A     | RSA-OAP-256       |
+  | oct      | enc | N/A     | A256GCMKW         |
 
 If the key **"use"** is **"sig"** (signing) `algorithm` must be one of:
 
@@ -122,6 +127,12 @@ If the key **"use"** is **"sig"** (signing) `algorithm` must be one of:
 - **PS512**: RSASSA-PSS using SHA-512 and MGF1 with SHA-512
 
 - **EdDSA**: EdDSA signature algorithm
+
+- **ML-DSA-44**: ML-DSA-44 signature algorithm (FIPS 204, RFC 9964)
+
+- **ML-DSA-65**: ML-DSA-65 signature algorithm (FIPS 204, RFC 9964)
+
+- **ML-DSA-87**: ML-DSA-87 signature algorithm (FIPS 204, RFC 9964)
 
 If the key **"use"** is **"enc"** (encryption) `algorithm` must be one of:
 
@@ -269,6 +280,12 @@ Create an RSA JWK:
 $ step crypto jwk create rsa.pub.json rsa.json --kty RSA
 ```
 
+Create a JWK with an ML-DSA-44 key:
+
+```shell
+$ step crypto jwk create mldsa.pub.json mldsa.json --alg ML-DSA-44
+```
+
 Create a symmetric key (oct key type):
 
 ```shell
@@ -289,18 +306,18 @@ $ step crypto jwk create jwk.pub.json jwk.json \
     --from-pem key.pem
 ```
 
-Create an 4096 bit RSA encryption key:
+Create a 4096-bit RSA encryption key:
 
 ```shell
 $ step crypto jwk create rsa-enc.pub.json rsa-enc.json \
    --kty RSA --size 4096 --use enc
 ```
 
-Create a 192 bit symmetric encryption key for use with AES Key Wrap:
+Create a 24-byte (192-bit) symmetric encryption key for use with AES GCM key wrapping:
 
 ```shell
 $ step crypto jwk create kw.pub.json kw.json \
-    --kty oct --size 192 --use enc --alg A192GCMKW
+    --kty oct --size 24 --use enc --alg A192GCMKW
 ```
 
 

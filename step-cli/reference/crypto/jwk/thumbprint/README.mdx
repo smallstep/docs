@@ -13,13 +13,18 @@ menu:
 ## Usage
 
 ```raw
-step crypto jwk thumbprint
+step crypto jwk thumbprint [<jwk-file>]
 ```
 
 ## Description
 
-**step crypto jwk thumbprint** reads a JWK from STDINT, derives the
-corresponding JWK Thumbprint (RFC7638), and prints the base64-urlencoded
+**step crypto jwk thumbprint** reads a JWK from `jwk-file` or STDIN, derives
+the corresponding JWK Thumbprint (RFC7638), and prints the base64-urlencoded
 thumbprint to STDOUT.
+
+## Positional arguments
+
+`jwk-file`
+Path to a JWK. If it is not set, the JWK is read from STDIN.
 
 For examples, see **step help crypto jwk**.

@@ -13,12 +13,17 @@ menu:
 ## Usage
 
 ```raw
-step crypto jwk public
+step crypto jwk public [<jwk-file>]
 ```
 
 ## Description
 
-**step crypto jwk public** command reads a JWK from STDIN, derives the
-corresponding public JWK, and prints the derived JWK to STDOUT.
+**step crypto jwk public** command reads a JWK from `jwk-file` or STDIN,
+derives the corresponding public JWK, and prints the derived JWK to STDOUT.
+
+## Positional arguments
+
+`jwk-file`
+Path to a JWK. If it is not set, the JWK is read from STDIN.
 
 For examples, see **step help crypto jwk**.

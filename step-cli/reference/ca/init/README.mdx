@@ -20,7 +20,8 @@ step ca init
 [--admin-subject=<string>] [--provisioner-password-file=<file>]
 [--password-file=<file>] [--ra=<type>] [--kms=<type>]
 [--with-ca-url=<url>] [--no-db] [--remote-management]
-[--acme] [--context=<name>] [--profile=<name>] [--authority=<name>]
+[--acme] [--kty=<kty>] [--crv=<curve>]
+[--context=<name>] [--profile=<name>] [--authority=<name>]
 ```
 
 ## Description
@@ -155,6 +156,32 @@ Enable Remote Management. Defaults to false.
 
 **--acme**
 Create a default ACME provisioner. Defaults to false.
+
+**--kty**=`kty`
+The `kty` of the root, intermediate, and SSH signing keys.
+If unset, default is EC.
+
+`kty` is a case-sensitive string and must be one of:
+
+- **EC**: Create an **elliptic curve** key pair
+
+- **OKP**: Create an octet key pair (for **"Ed25519"** curve)
+
+- **RSA**: Create an **RSA** key pair
+
+**--crv**=`curve`, **--curve**=`curve`
+The elliptic `curve` of the root, intermediate, and SSH signing keys.
+If unset, default is P-384 for EC keys and Ed25519 for OKP keys.
+
+`curve` is a case-sensitive string and must be one of:
+
+- **P-256**: NIST P-256 Curve
+
+- **P-384**: NIST P-384 Curve
+
+- **P-521**: NIST P-521 Curve
+
+- **Ed25519**: Ed25519 Curve
 
 **--admin-subject**=`subject`, **--admin-name**=`subject`
 The admin `subject` to use for generating admin credentials.
