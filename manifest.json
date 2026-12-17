@@ -81,8 +81,8 @@
               "path": "/tutorials/connect-jumpcloud-to-smallstep.mdx"
             },
             {
-              "title": "Connect Fleet DM",
-              "path": "/tutorials/connect-fleet-dm-to-smallstep.mdx"
+              "title": "Connect Fleet",
+              "path": "/tutorials/connect-fleet-to-smallstep.mdx"
             }
           ]
         },
