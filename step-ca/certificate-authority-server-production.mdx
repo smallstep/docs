@@ -834,7 +834,7 @@ We use JWTs ([JSON Web Tokens](https://jwt.io/)) to prove authenticity and ident
 * are one-time-use tokens (during the lifetime of the `step-ca`) 
 * have a 1 minute clock drift leeway
 
-If you're using `step-ca` JWTs in your code, be sure to [verify and validate](https://tools.ietf.org/html/rfc7519#section-7) every standard attribute of the JWT. [`step crypto jwt verify`](https://smallstep.com/docs/cli/crypto/jwt/verify/) can validate any JWT for you, and it follows the spec to the letter.
+If you're using `step-ca` JWTs in your code, be sure to [verify and validate](https://tools.ietf.org/html/rfc7519#section-7) every standard attribute of the JWT. [`step crypto jwt verify`](../step-cli/reference/crypto/jwt/verify) can validate any JWT for you, and it follows the spec to the letter.
 
 ### Key types and ciphers
 
