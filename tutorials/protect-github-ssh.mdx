@@ -1,5 +1,5 @@
 ---
-updated_at: October 13, 2026
+updated_at: December 01, 2026
 title: Protect GitHub with SSH Certificates
 html_title: Protect GitHub Repositories with Hardware-Bound SSH Certificates
 description: Authenticate to GitHub with short-lived SSH certificates backed by your device's TPM or Secure Enclave, issued and managed by the Smallstep Agent.
@@ -94,11 +94,73 @@ Then add the GitHub username attribute:
       with their GitHub usernames populated.
       It may take a few minutes for changes to sync.
 
-### Google Workspace and Microsoft Entra ID
+### Microsoft Entra ID
 
-User sync is available for [Google Workspace](./sync-google-workspace-users-to-smallstep.mdx)
-and [Entra ID](./sync-entra-id-users-to-smallstep.mdx).
-For help mapping a GitHub username attribute from these providers,
+First, [sync Entra ID users to Smallstep](./sync-entra-id-users-to-smallstep.mdx) via SCIM provisioning, if you haven't already.
+
+Entra ID users do not have a GitHub username field.
+You'll need to add one (for example, as a directory extension attribute), and then map it to Smallstep.
+
+1. **Create a `githubUsername` directory extension:**
+    - Open [Graph Explorer](https://developer.microsoft.com/graph/graph-explorer) and sign in as an administrator of your tenant.
+      Consent to the `Application.ReadWrite.All` and `User.ReadWrite.All` permissions when Graph Explorer asks.
+    - Choose an app registration in your tenant to own the extension.
+      You can use the app registration that comes with your Smallstep enterprise application.
+      Find its **Object ID** on the app registration's **Overview** page.
+      Do not use the **Application (client) ID** here.
+    - Send this request, with your Object ID in place of `{object-id}`:
+
+        ```http
+        POST https://graph.microsoft.com/v1.0/applications/{object-id}/extensionProperties
+
+        {
+          "name": "githubUsername",
+          "dataType": "String",
+          "targetObjects": ["User"]
+        }
+        ```
+
+    - The response contains the full attribute name, in the form `extension_<appId>_githubUsername`.
+      Save it for the next step.
+2. **Populate GitHub usernames:**
+    - For each user, send this request, with the user's object ID or user principal name in place of `{user-id}`:
+
+        ```http
+        PATCH https://graph.microsoft.com/v1.0/users/{user-id}
+
+        {
+          "extension_<appId>_githubUsername": "octocat"
+        }
+        ```
+
+    - To do this for many users, use the Microsoft Graph PowerShell SDK or your identity management tooling.
+3. **Add the target attribute to the Smallstep application:**
+    - In Entra ID, open your Smallstep enterprise application and go to **Provisioning** → **Attribute mapping**
+    - Choose **Provision Microsoft Entra ID Users**
+    - Select **Show advanced options**, then **Edit attribute list for customappsso**
+    - At the bottom of the list, add this exact attribute:
+        - **Name:** `urn:ietf:params:scim:schemas:extension:smallstep:2.0:User:githubUsername`
+        - **Type:** String
+    - Choose **Save**
+4. **Map the attribute:**
+    - Return to the **Attribute Mapping** page and choose **Add New Mapping**
+        - **Mapping type:** Direct
+        - **Source attribute:** `githubUsername (extension_<appId>_githubUsername)`
+        - **Target attribute:** `urn:ietf:params:scim:schemas:extension:smallstep:2.0:User:githubUsername`
+        - **Apply this mapping:** Always
+    - Choose **OK**, then **Save**
+    - If the extension is not in the **Source attribute** list, close the provisioning page and open it again.
+      Entra ID finds new directory extensions when you open the page.
+5. **Verify synchronization:**
+    - To test one user, use **Provision on demand** in your Smallstep enterprise application.
+    - To send all users again, choose **Restart provisioning** in the **Provisioning** panel.
+      Entra ID only sends users that it considers changed, so users that synced before you added the mapping do not get a GitHub username until you restart provisioning.
+    - In your Smallstep dashboard, go to **Users** and verify that users have their GitHub usernames.
+
+### Google Workspace
+
+User sync is available for [Google Workspace](./sync-google-workspace-users-to-smallstep.mdx).
+For help mapping a GitHub username attribute from Google Workspace,
 [contact us](https://support.smallstep.com/en/contact-us).
 
 # Step 1: Configure credential issuance

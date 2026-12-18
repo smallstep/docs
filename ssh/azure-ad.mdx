@@ -1,5 +1,5 @@
 ---
-updated_at: February 03, 2026
+updated_at: December 01, 2026
 title: Microsoft Entra ID Quickstart
 html_title: SSH with Microsoft Entra ID (Azure AD)
 description: Integrate SSH certificates with Microsoft Entra ID. Enable single sign-on for SSH using enterprise identity providers for unified access.
@@ -147,4 +147,6 @@ Return to the Smallstep console.
 ## Troubleshooting tips
 
 * Initial activation of Entra ID OIDC provisioning in Smallstep SSH requires entering your **Application (client) ID**, **Client secret**, and **Configuration Endpoint** into the Smallstep UI. Contact Smallstep support with any questions | [support@smallstep.com](mailto:support@smallstep.com)
+* UIDs and GIDs. By default, Smallstep auto-assigns POSIX UIDs and GIDs for your users. Alternatively, you can sync POSIX UID and GID values from Entra ID to Smallstep.
+  * See our guide [How to sync UIDs and GIDs from Microsoft Entra ID](./entra-id-gid-uid.mdx).
 * Note: When users are deactivated in Entra ID, they will be deactivated in Smallstep. Users will not be able to SSH to servers, but their user accounts will remain on Smallstep managed hosts. To permanently delete user data on Smallstep managed hosts, contact Smallstep support | [support@smallstep.com](mailto:support@smallstep.com)
