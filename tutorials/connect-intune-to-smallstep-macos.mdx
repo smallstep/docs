@@ -137,6 +137,11 @@ In this step, we'll create macOS configuration profiles in Intune to enroll devi
             - Extended key usage:
                 - Select **Client Authentication** in the Predefined values column
             - SCEP Server URLs: (paste the SCEP server URL you saved earlier)
+            - Allow all apps access to private key: **Enable**
+
+                Without this setting, macOS asks for an admin password before the Smallstep agent can use the private key in the System keychain.
+
+                This setting applies only when the certificate is issued. If a device already has the certificate, remove the **Smallstep SCEP** profile from the device, then add it again.
     6. Assign the profile to your desired device groups
     7. Choose **Next** until "Review + create"
     8. Choose **Create**
